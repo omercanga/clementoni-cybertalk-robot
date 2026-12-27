@@ -45,6 +45,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 #messages .user { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
 #messages .robot { align-self: flex-start; background: var(--page); border-bottom-left-radius: 4px; }
 #messages .notice { align-self: center; color: var(--muted); font-size: .9rem; text-align: center; padding: 2px; }
+#messages .thinking { color: var(--muted); }
 .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .examples button { font-size: .9rem; white-space: normal; }
 #composer { display: flex; gap: 8px; }

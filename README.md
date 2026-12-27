@@ -10,8 +10,10 @@ npm run verify   # tüm testler + ekran görüntüleri: evidence/latest/
 
 Node 22+ ve Google Chrome gerekir.
 
-## Gemini
-`cp .env.example .env`, ardından `.env` içine `GEMINI_API_KEY` yaz ve `npm start`'ı yeniden başlat. Anahtar yoksa temel komutlar yine çalışır.
+## Yapay zekâ
+Varsayılan beyin Claude'dur: bilgisayarda kurulu ve oturum açılmış Claude Code'u kullanır, API anahtarı istemez.
+
+Başka model için `cp .env.example .env` ile ayar dosyası oluştur, `BRAIN` değerini değiştir (`gemini` için `GEMINI_API_KEY` de gerekir) ve uygulamayı yeniden başlat. `npm run eval` seçili modeli 20 cümleyle sınar.
 
 ## Gerçek robot
 Robot Bluetooth listesinde `XAuRobot` adıyla görünür. İlk bağlantıda komutları doğrulamak için [docs/PROTOCOL.md](docs/PROTOCOL.md) adımlarını izle.

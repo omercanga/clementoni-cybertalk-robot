@@ -14,14 +14,20 @@ const EFFECTS = {
 export class Player {
   #ctx = null;
   #active = new Set();
+  #stopSong = null;
 
-  play(name) { return this.#sequence(SONGS[name]); }
+  /** Aynı anda tek şarkı çalar; yenisi eskisini keser. */
+  play(name) {
+    this.#stopSong?.();
+    return this.#sequence(SONGS[name], (cancel) => { this.#stopSong = cancel; });
+  }
   effect(name) { return this.#sequence(EFFECTS[name]); }
   get playing() { return this.#active.size > 0; }
+  get voices() { return this.#active.size; }
 
   stop() { for (const cancel of [...this.#active]) cancel(); }
 
-  #sequence({ bpm, notes }) {
+  #sequence({ bpm, notes }, onStart = () => {}) {
     this.#ctx ??= new AudioContext();
     const ctx = this.#ctx;
     ctx.resume();
@@ -54,6 +60,7 @@ export class Player {
       };
       const timer = setTimeout(finish, offset * 1000);
       this.#active.add(finish);
+      onStart(finish);
     });
   }
 }

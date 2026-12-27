@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createClaude } from './claude.js';
 import { createGemini } from './gemini.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
@@ -40,22 +41,22 @@ function parseChat(body) {
   return { text, history };
 }
 
-export function createApp({ plan = null, model = null } = {}) {
+export function createApp({ plan = null, label = null } = {}) {
   return createServer(async (req, res) => {
     try {
       const { hostname } = new URL(`http://${req.headers.host}`);
       if (hostname !== 'localhost' && hostname !== '127.0.0.1') return json(res, 403, { error: 'Yasak adres' });
       const { pathname } = new URL(req.url, 'http://localhost');
 
-      if (pathname === '/api/status' && req.method === 'GET') return json(res, 200, { gemini: plan !== null, model });
+      if (pathname === '/api/status' && req.method === 'GET') return json(res, 200, { ai: plan !== null, label });
 
       if (pathname === '/api/chat' && req.method === 'POST') {
         if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Yasak kaynak' });
-        if (!plan) return json(res, 503, { error: 'Gemini anahtarı ayarlı değil' });
+        if (!plan) return json(res, 503, { error: 'Yapay zekâ ayarlı değil' });
         const input = parseChat(await readBody(req));
         try { return json(res, 200, await plan(input)); }
         catch (error) {
-          console.error('Gemini hatası:', error.message);
+          console.error('Yapay zekâ hatası:', error.message);
           return json(res, 502, { error: error.message });
         }
       }
@@ -73,12 +74,27 @@ export function createApp({ plan = null, model = null } = {}) {
   });
 }
 
+/** BRAIN=claude (varsayılan) | gemini | offline */
+export function chooseBrain(env) {
+  const brain = env.BRAIN || 'claude';
+  if (brain === 'offline') return {};
+  if (brain === 'claude') {
+    const model = env.CLAUDE_MODEL || 'haiku';
+    return { plan: createClaude({ model }), label: `Claude (${model})` };
+  }
+  if (brain === 'gemini') {
+    if (!env.GEMINI_API_KEY) throw new Error('BRAIN=gemini için .env dosyasında GEMINI_API_KEY gerekli.');
+    const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
+    return { plan: createGemini({ apiKey: env.GEMINI_API_KEY, model }), label: `Gemini (${model})` };
+  }
+  throw new Error(`Bilinmeyen BRAIN: ${brain}`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch { /* .env isteğe bağlı */ }
-  const { GEMINI_API_KEY: apiKey, GEMINI_MODEL, PORT } = process.env;
-  const model = GEMINI_MODEL || 'gemini-3.8-flash';
-  const port = Number(PORT) || 5173;
-  createApp(apiKey ? { plan: createGemini({ apiKey, model }), model } : {}).listen(port, '127.0.0.1', () => {
-    console.log(`Cyber Talk: http://localhost:${port}  (${apiKey ? model : 'çevrimdışı, Gemini anahtarı yok'})`);
+  const port = Number(process.env.PORT) || 5173;
+  const brain = chooseBrain(process.env);
+  createApp(brain).listen(port, '127.0.0.1', () => {
+    console.log(`Cyber Talk: http://localhost:${port}  (${brain.label ?? 'çevrimdışı'})`);
   });
 }

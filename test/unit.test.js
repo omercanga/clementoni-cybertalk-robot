@@ -6,8 +6,9 @@ import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
 import { Runner } from '../public/js/runner.js';
 import { SimulatorDriver } from '../public/js/simulator.js';
+import { createClaude } from '../server/claude.js';
 import { createGemini } from '../server/gemini.js';
-import { createApp } from '../server/server.js';
+import { chooseBrain, createApp } from '../server/server.js';
 
 const silent = () => ({ play: async () => {}, effect: async () => {}, stop() {} });
 const instant = async () => {};
@@ -160,7 +161,7 @@ test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
 
 test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   const { request } = await import('node:http');
-  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), model: 'm' });
+  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), label: 'm' });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   t.after(() => app.close());
   const { port } = app.address();
@@ -180,4 +181,26 @@ test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   assert.equal(await send('/..%2f.env.example'), 404);
   assert.equal(await send('/%E0%A4%A'), 400);
   assert.equal(await send('/'), 200);
+});
+
+test('Claude: araçsız çalışır, metin argümana girmez, plan temizlenir', async () => {
+  let call;
+  const run = (out) => async (args, input) => { call = { args, input }; return out; };
+  const history = [{ role: 'user', text: 'selam' }, { role: 'model', text: 'Merhaba' }];
+  const ok = JSON.stringify({ is_error: false, structured_output: { reply: 'Olur', actions: [{ type: 'dance' }, { type: 'hack' }] } });
+  assert.deepEqual(await createClaude({ run: run(ok) })({ text: '--dans $(x)', history }), { reply: 'Olur', actions: [{ type: 'dance' }], rejected: 1 });
+  assert.equal(call.args[call.args.indexOf('--tools') + 1], '');
+  for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--disable-slash-commands']) assert.ok(call.args.includes(flag), flag);
+  assert.ok(!call.args.some((a) => a.includes('--dans')));
+  assert.deepEqual(JSON.parse(call.input.slice(call.input.indexOf('{'))), { history: [{ from: 'user', text: 'selam' }, { from: 'robot', text: 'Merhaba' }], message: '--dans $(x)' });
+  await assert.rejects(createClaude({ run: run('bozuk') })({ text: 'x', history: [] }), /geçerli bir plan/);
+  await assert.rejects(createClaude({ run: run('{"is_error":true}') })({ text: 'x', history: [] }), /geçerli bir plan/);
+});
+
+test('beyin seçimi', () => {
+  assert.equal(chooseBrain({}).label, 'Claude (haiku)');
+  assert.deepEqual(chooseBrain({ BRAIN: 'offline' }), {});
+  assert.throws(() => chooseBrain({ BRAIN: 'gemini' }), /GEMINI_API_KEY/);
+  assert.match(chooseBrain({ BRAIN: 'gemini', GEMINI_API_KEY: 'k' }).label, /^Gemini/);
+  assert.throws(() => chooseBrain({ BRAIN: 'x' }), /Bilinmeyen/);
 });

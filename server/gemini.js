@@ -1,41 +1,8 @@
-import { ACTION_TYPES, DIRECTIONS, LED_EFFECTS, SONGS, SOUNDS, LIMITS, validatePlan } from '../public/js/actions.js';
+import { validatePlan } from '../public/js/actions.js';
+import { SCHEMA, SYSTEM } from './prompt.js';
 
-const SYSTEM = `Sen Cyber Talk adlı küçük, neşeli bir oyuncak robotsun. Çocuklarla da konuşabilirsin; dilin sade ve nazik olsun.
-Kullanıcının dilinde en fazla iki kısa cümleyle cevap ver (reply) ve istenen hareketleri sırayla actions listesine koy.
-Yalnızca sohbet ediliyorsa actions boş olsun. Yapamayacağın bir şey istenirse bunu söyle, yapmış gibi davranma.
-Eylemler:
-- move: direction (left/right yerinde dönüştür), speed 1 veya 2, seconds en çok ${LIMITS.moveSeconds}
-- spin: kendi etrafında dönme; direction left/right, turns en çok ${LIMITS.turns} (çeyrek dönüş 0.25)
-- led: gözler; effect on, blink (birlikte), alternate (sırayla), off. Renk seçilemez.
-- music: song nese (Neşeye Övgü), yildiz (Daha Dün Annemizin), robot (ritim)
-- sound: laugh, alarm, alien, laser
-- dance: hazır dans; wait: seconds; stop: dur
-En fazla ${LIMITS.actions} eylem.`;
-
-const SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    reply: { type: 'STRING' },
-    actions: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          type: { type: 'STRING', enum: ACTION_TYPES },
-          direction: { type: 'STRING', enum: DIRECTIONS },
-          speed: { type: 'INTEGER' },
-          seconds: { type: 'NUMBER' },
-          turns: { type: 'NUMBER' },
-          effect: { type: 'STRING', enum: LED_EFFECTS },
-          song: { type: 'STRING', enum: SONGS },
-          sound: { type: 'STRING', enum: SOUNDS },
-        },
-        required: ['type'],
-      },
-    },
-  },
-  required: ['reply', 'actions'],
-};
+// Gemini şema türlerini büyük harfle ister.
+const GEMINI_SCHEMA = JSON.parse(JSON.stringify(SCHEMA), (key, value) => (key === 'type' && typeof value === 'string' ? value.toUpperCase() : value));
 
 export function createGemini({ apiKey, model = 'gemini-3.8-flash', baseUrl = 'https://generativelanguage.googleapis.com', fetch = globalThis.fetch }) {
   return async function plan({ text, history }) {
@@ -46,7 +13,7 @@ export function createGemini({ apiKey, model = 'gemini-3.8-flash', baseUrl = 'ht
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM }] },
         contents: [...history, { role: 'user', text }].map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
-        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA },
+        generationConfig: { responseMimeType: 'application/json', responseSchema: GEMINI_SCHEMA },
       }),
     });
     if (!res.ok) {

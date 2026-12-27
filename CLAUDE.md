@@ -14,7 +14,9 @@ Clementoni Cyber Talk robotunu sesle/yazıyla yöneten web uygulaması. Arayüz 
 "Bitti" derken çalıştırılan komutu, çıktısını ve gerekiyorsa `evidence/latest/` ekran görüntüsünü göster.
 
 ## Kanıtın sınırı
-`verify` simülatör, sahte Bluetooth ve sahte Gemini kullanır. Gerçek robot ya da gerçek Gemini hakkında kanıt değildir; bunları ayrıca söyle.
+`verify` simülatör, sahte Bluetooth ve sahte model kullanır. Gerçek robot ya da gerçek model hakkında kanıt değildir; bunları ayrıca söyle.
+
+Talimatı, şemayı ya da modeli değiştirince `npm run eval` da çalıştır: gerçek modele 20 istek gönderir, kullanım hakkı harcar.
 
 ## İnsan onayı isteyen alanlar
 - Robota gönderilen baytlar, "doğrulandı" işareti ve durdurma mantığı

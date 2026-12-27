@@ -18,7 +18,7 @@ const fakeGemini = async (_url, init) => {
   if (!answers[text]) return { ok: false, status: 429, json: async () => ({ error: { status: 'RESOURCE_EXHAUSTED' } }) };
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(answers[text]) }] } }] }) };
 };
-const geminiApp = createApp({ plan: createGemini({ apiKey: 'test', fetch: fakeGemini }), model: 'sahte-gemini' });
+const geminiApp = createApp({ plan: createGemini({ apiKey: 'test', fetch: fakeGemini }), label: 'sahte-gemini' });
 const offlineUrl = await listen(offlineApp);
 const geminiUrl = await listen(geminiApp);
 
@@ -79,6 +79,17 @@ await runCheck('müzik çalar ve "dur" 300 ms içinde her şeyi keser', offlineU
   return `${ms.toFixed(1)} ms`;
 });
 
+check('yeni şarkı eskisini keser', offlineUrl, async (page) => {
+  const voices = await page.evaluate(() => {
+    const { player } = window.__cyberTalk;
+    player.play('nese'); player.play('robot');
+    const n = player.voices;
+    player.stop();
+    return [n, player.voices];
+  });
+  assert.deepEqual(voices, [1, 0]);
+});
+
 check('Esc tuşu hareketi keser', offlineUrl, async (page) => {
   await say(page, '9 saniye ileri git');
   await page.waitForFunction(() => window.__cyberTalk.simulator.state.motion);
@@ -99,7 +110,7 @@ check('Gemini hata verince görünür uyarı ve yerel komut', geminiUrl, async (
   await say(page, 'ışıkları yak');
   await idle(page);
   assert.equal((await state(page)).led, 'on');
-  assert.match(await page.textContent('#messages'), /Gemini cevap veremedi \(Gemini 429/);
+  assert.match(await page.textContent('#messages'), /Yapay zekâ cevap veremedi \(Gemini 429/);
 });
 
 const fakeBluetooth = () => {

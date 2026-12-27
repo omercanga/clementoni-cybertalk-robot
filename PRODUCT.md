@@ -15,10 +15,11 @@ Oyuncak robotu konuşarak yönetmek: kullanıcı Türkçe bir cümle söyler, ro
 | "Dur" 300 ms içinde hareketi keser, modele sormaz | e2e |
 | Her hareket "dur" komutuyla biter | birim + e2e |
 | Doğrulanmamış komut robota asistan tarafından gönderilmez | birim + e2e |
-| Gemini yoksa temel Türkçe komutlar çalışır | e2e |
+| Model 20 örnek cümlenin en az 18'ini doğru eyleme çevirir | `npm run eval` (gerçek model) |
+| Yapay zekâ yoksa temel Türkçe komutlar çalışır | e2e |
 
 ## Yol haritası
 1. **Simülatör + sohbet + sahte Bluetooth** (bu sürüm)
 2. **Gerçek robot:** protokolü bul, Laboratuvar'da doğrula. Çıkış: ileri, dön, dur ve LED gerçek robotta 10/10 çalışır.
-3. **Gerçek Gemini:** 20 örnek cümlenin en az 18'i doğru eyleme dönüşür.
+3. **Gerçek model:** önce Claude, sonra Gemini `npm run eval` sınavını geçer.
 4. **Telefon:** 2 ve 3 tamamlanınca. Aynı `public/` çekirdeği Capacitor ile paketlenir; iOS'ta Web Bluetooth olmadığından yerel BLE eklentisi gerekir.

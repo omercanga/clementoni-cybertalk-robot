@@ -1,7 +1,7 @@
 # Tasarım
 
 ```
-ses/yazı → brain (Gemini | çevrimdışı) → validatePlan → Runner → sürücü (simülatör | BLE)
+ses/yazı → brain (Claude | Gemini | çevrimdışı) → validatePlan → Runner → sürücü (simülatör | BLE)
                                                           └→ müzik (bilgisayar hoparlörü)
 ```
 
@@ -16,5 +16,7 @@ ses/yazı → brain (Gemini | çevrimdışı) → validatePlan → Runner → s�
 ## Kararlar
 - **Derleme adımı yok, çalışma zamanı bağımlılığı yok.** Uygulama küçük; `playwright-core` yalnızca test içindir ve kurulu Chrome'u kullanır.
 - **Fonksiyon çağırma yerine JSON şemalı tek yanıt.** Cevap ve eylemler tek istekte gelir.
+- **Beyin değiştirilebilir.** `BRAIN` ayarı seçer; talimat ve şema `server/prompt.js` içinde ortaktır. Yeni model = `plan({ text, history })` döndüren yeni dosya ve `npm run eval`.
+- **Claude, kurulu Claude Code üzerinden çağrılır.** API anahtarı gerekmez ama yalnız bu bilgisayarda çalışır; telefon sürümü için API gerekir.
 - **Müzik bilgisayardan çalar.** Cyber Talk'a ses gönderme protokolü bilinmiyor.
 - **Tur süresi ayarlanabilir.** Robotta konum sensörü yok; dönüş zamanla ölçülür, zemine ve pile göre değişir.

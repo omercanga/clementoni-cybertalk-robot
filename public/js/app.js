@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const TURN_KEY = 'cyber-talk-turn-seconds';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const history = [];
-let geminiReady = false;
+let aiReady = false;
 let request = 0; // Eski isteğin geç gelen planı robotu oynatmasın.
 
 const simulator = new SimulatorDriver();
@@ -43,6 +43,7 @@ function addMessage(kind, text) {
   li.textContent = text;
   $('messages').append(li);
   li.scrollIntoView({ block: 'nearest' });
+  return li;
 }
 const notice = (text) => addMessage('notice', text);
 
@@ -61,7 +62,7 @@ async function stopAll() {
   await runner.stop();
 }
 
-async function askGemini(text) {
+async function askAi(text) {
   const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -86,12 +87,13 @@ async function handle(text) {
 
   const id = ++request;
   let plan;
-  if (geminiReady) {
-    try { plan = await askGemini(text); }
+  if (aiReady) {
+    const thinking = addMessage('robot thinking', 'Düşünüyor');
+    try { plan = await askAi(text); }
     catch (error) {
       if (id !== request) return;
-      notice(`Gemini cevap veremedi (${error.message}). Basit komutlarla devam ediyorum.`);
-    }
+      notice(`Yapay zekâ cevap veremedi (${error.message}). Basit komutlarla devam ediyorum.`);
+    } finally { thinking.remove(); }
   }
   if (id !== request) return;
   plan ??= validatePlan(offlinePlan(text));
@@ -236,8 +238,8 @@ renderConnection();
 addMessage('robot', 'Merhaba! Ben Cyber Talk. Ne yapmamı istersin?');
 try {
   const status = await (await fetch('/api/status')).json();
-  geminiReady = status.gemini;
-  $('brain-status').textContent = geminiReady ? `Yapay zekâ: ${status.model}` : 'Çevrimdışı: temel komutlar';
+  aiReady = status.ai;
+  $('brain-status').textContent = aiReady ? `Yapay zekâ: ${status.label}` : 'Çevrimdışı: temel komutlar';
 } catch {
   $('brain-status').textContent = 'Sunucuya ulaşılamıyor: temel komutlar';
 }
