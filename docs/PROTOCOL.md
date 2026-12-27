@@ -6,7 +6,7 @@ Kanallar bizim robottan okundu (27 Aralık 2026). Anlamları, aynı UUID'leri ku
 
 | Kanal | Anlam | Biçim | Bizim robotta durum |
 |---|---|---|---|
-| `c1` | Motorlar | `[sol yön, hız, 00, sağ yön, hız, 00]`; yön 00 fren, 01 ileri, 02 geri | Kanal var, **hareket denenmedi** |
+| `c1` | Motorlar | `[sol yön, hız, 00, sağ yön, hız, 00]`; yön 00 fren, 01 ileri, 02 geri | **Çalışıyor:** kullanıcı Laboratuvar denemelerinin sorunsuz olduğunu bildirdi (27 Aralık 2026); hız 1 ile 2 arasındaki fark ayrıca not edilmedi |
 | `c2` | LED | 1 bayt: 01 sol, 02 sağ, 03 ikisi, 00 kapalı | **Çalışıyor:** değerler geri okundu, kullanıcı ışıkların yanıp söndüğünü gördü |
 | `b1` | Düğme | bildirim | Denenmedi |
 | `b2` | START'ta sensör akışı | bildirim | Yaklaşık 10 saniyede hiç bildirim gelmedi |
