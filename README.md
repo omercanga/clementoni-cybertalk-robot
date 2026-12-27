@@ -1,37 +1,66 @@
 # Cyber Talk Asistanı
 
-Clementoni Cyber Talk robotunu Türkçe ya da İngilizce konuşarak, yazarak yöneten uygulama. Bilgisayarda Chrome'da, telefonda Android uygulaması olarak çalışır.
+Clementoni Cyber Talk oyuncak robotuyla konuşun, dediğinizi yapsın: dönsün, gözlerini yaksın, müzik çalsın, cevap versin.
+
+![Bilgisayardaki arayüz: solda robotun yüzü ve sanal robot, sağda sohbet](docs/gorseller/bilgisayar.png)
+
+| Seni dinlerken | Telefon genişliğinde | Ayarlar |
+|---|---|---|
+| ![Dinleme durumu](docs/gorseller/dinliyor.png) | ![Telefon genişliğindeki arayüz](docs/gorseller/telefon.png) | ![Dil, yapay zeka ve ses ayarları](docs/gorseller/ayarlar.png) |
+
+## Neler yapıyor?
+- Türkçe ya da İngilizce cümleyi (sesli veya yazılı) robot hareketlerine çevirir: "etrafında dön ve ışıkları yak".
+- Yapay zeka olarak Claude ya da Gemini kullanır. İkisi de yoksa temel komutları kendi başına anlar.
+- Robotunuz yoksa ekrandaki sanal robotla çalışır.
+- "Dur" yapay zekayı beklemez; düğme, Esc ve sesle hemen çalışır.
+
+## Durum
+| Parça | Durum |
+|---|---|
+| Hareket ve ışık | Gerçek robotta denendi |
+| Müzik ve bipler robottan | Çalışıyor, hoparlörün kalitesi sınırlı |
+| Konuşma robottan | Zor anlaşılıyor; konuşma bu yüzden bilgisayardan çıkar |
+| Claude | 20 örnek cümlenin 20'sinde doğru hareket |
+| Gemini | Kod hazır, gerçek anahtarla henüz sınanmadı |
+| Android | Proje hazır, APK henüz derlenip telefonda denenmedi |
+
+## Başlangıç
+Node.js 22+ ve Google Chrome gerekir.
 
 ```sh
 npm install
 npm start        # http://localhost:5173 (Chrome ile aç)
-npm run verify   # tüm testler + ekran görüntüleri: evidence/latest/
 ```
 
-Node 22+ ve Google Chrome gerekir.
+Robotu **yere** koyun, telefondaki Clementoni uygulamasını kapatın, **Robota bağlan**'a basıp `XAuRobot`'u seçin. Hareketler ters ya da eksikse **Ayarlar → Laboratuvar**'dan düzeltebilirsiniz.
 
-## Yapay zekâ
-Varsayılan beyin Claude'dur: bilgisayarda kurulu ve oturum açılmış Claude Code'u kullanır, API anahtarı istemez.
+## Yapay zeka
+- **Claude (varsayılan):** Bilgisayarda kurulu ve oturum açılmış Claude Code'u kullanır, API anahtarı istemez.
+- **Gemini:** `cp .env.example .env` ile ayar dosyası oluşturun, `GEMINI_API_KEY=` satırına anahtarınızı yazın, uygulamayı yeniden başlatın ve modeli **Ayarlar**'dan seçin.
 
-Gemini için `cp .env.example .env` ile ayar dosyası oluştur, `GEMINI_API_KEY=` satırına anahtarı yaz ve uygulamayı yeniden başlat; model artık **Ayarlar**'dan seçilebilir. `BRAIN` varsayılanı belirler. `npm run eval` seçili modeli 20 cümleyle sınar.
+`.env` dosyası git'e girmez. Cümleler seçilen modelin sağlayıcısına gider; ayrıntılar [SECURITY.md](SECURITY.md) içinde.
 
-## Gerçek robot
-Robot Bluetooth listesinde `XAuRobot` adıyla görünür. İlk bağlantıda komutları doğrulamak için [docs/PROTOCOL.md](docs/PROTOCOL.md) adımlarını izle.
-
-## Robotun hoparlörü
-Bağlıyken müzik, efektler ve duygu bipleri robottan, konuşma bilgisayardan çıkar; **Ayarlar**'dan değiştirilebilir. Robottan konuşma yalnızca macOS'ta çalışır.
-
-## Doğal konuşma sesi
-`npm run setup:voice` Piper'ın Türkçe sesini `.voice/` klasörüne kurar (Python 3 gerekir, yaklaşık 63 MB model). Metin internete gitmez. Ses modelinin lisansı CC BY-NC-SA 4.0'dır, ticari kullanılamaz. Kurulu değilse Mac'in ya da tarayıcının sesi kullanılır.
+## Sesler
+Bağlıyken müzik, efektler ve duygu bipleri robottan, konuşma bu cihazdan çıkar; **Ayarlar**'dan değiştirilebilir. İsteyen `npm run setup:voice` ile Piper'ın doğal Türkçe sesini kurabilir (Python 3 gerekir, yaklaşık 63 MB). Bu ses modelinin lisansı CC BY-NC-SA 4.0'dır, ticari kullanılamaz.
 
 ## Android
 ```sh
 npm run android   # cyber-talk.apk üretir
 ```
-JDK 21 ve Android SDK (platform 37, build-tools) gerekir; SDK `ANDROID_HOME` ya da `~/Library/Android/sdk` içinde aranır. APK'yı telefona gönder, dosyayı aç ve bilinmeyen kaynaklardan yüklemeye izin ver. Android 8 ve üstü gerekir. Serbest sohbet için Gemini anahtarı uygulamanın içinde, **Ayarlar**'da girilir; pakete konmaz.
+JDK 21 ve Android SDK (platform 37, build-tools) gerekir; SDK `ANDROID_HOME` ya da `~/Library/Android/sdk` içinde aranır. Android 8 ve üstü hedeflenir. Gemini anahtarı uygulamanın içinde girilir, pakete konmaz.
 
-## Yeni dil eklemek
-`public/js/i18n.js` içine bir sözlük ve öneri seti, `public/js/offline.js` içine bir kalıp seti ekle. Testler eksik metinleri yakalar.
+## Geliştirme
+```sh
+npm run verify   # tüm testler + ekran görüntüleri: evidence/latest/
+npm run eval     # seçili modeli 20 cümleyle sınar (kullanım hakkı harcar)
+```
+`verify` sahte robot ve sahte model kullanır; her commit'ten önce otomatik çalışır. Yeni dil için `public/js/i18n.js` ve `public/js/offline.js` dosyalarına ekleme yapın; testler eksik metinleri yakalar.
 
-## Belgeler
-[PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md) · [SECURITY.md](SECURITY.md) · [CLAUDE.md](CLAUDE.md)
+| Belge | İçerik |
+|---|---|
+| [PRODUCT.md](PRODUCT.md) | Kapsam ve ölçülebilir hedefler |
+| [DESIGN.md](DESIGN.md) | Mimari kurallar ve kararların nedeni |
+| [SECURITY.md](SECURITY.md) | Güven sınırları ve kabul edilen riskler |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | Robotun Bluetooth komutları |
+
+Bu bağımsız bir hobi projesidir; Clementoni ile bir bağlantısı yoktur.

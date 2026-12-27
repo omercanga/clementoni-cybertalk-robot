@@ -1,8 +1,26 @@
+# Bağımlılıklar ve üretilen dosyalar
 node_modules/
-.env
 evidence/
-.DS_Store
-.claude/settings.local.json
-.voice/
 www/
+.voice/
 *.apk
+*.aab
+
+# Şifre ve anahtarlar
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pem
+*.p12
+google-services.json
+
+# Kişisel ve sistem dosyaları
+.claude/*
+!.claude/settings.json
+.superpowers/
+.idea/
+.vscode/
+*.log
+.DS_Store
