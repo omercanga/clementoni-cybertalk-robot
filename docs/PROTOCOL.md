@@ -23,5 +23,5 @@ Notlar:
 1. Robotu yere koy. Telefondaki Clementoni uygulamasını kapat.
 2. **Robota bağlan** → `XAuRobot`. Listede yoksa robotu kapatıp aç.
 3. **Laboratuvar**'da **LED yanık**'ı, sonra **İleri, hız 1**'i dene. Hareket denemesi 0,8 saniye sonra kendiliğinden "Dur" gönderir; robot gerçekten durduysa **Dur**'u da işaretle. Durmazsa POWER ile kapat.
-4. Kalan komutları dene ve çalışanları işaretle. Sol/sağ tersse iki satırın baytlarını değiştir.
+4. Komutlar hazır işaretli gelir; yanlış çalışanın işaretini kaldır. Sol/sağ tersse iki satırın baytlarını değiştir.
 5. **Tam tur süresi**ni, robot bir turu tamamlayana kadar ayarla.

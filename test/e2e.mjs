@@ -117,35 +117,40 @@ const fakeBluetooth = () => {
   window.writes = [];
   const ch = { uuid: 'ab210776-333a-666b-2018-bdc2924135c1', properties: { writeWithoutResponse: true },
     writeValueWithoutResponse: async (b) => { window.writes.push(Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); } };
+  const led = { ...ch, uuid: 'ab210776-333a-666b-2018-bdc2924135c2' };
   const device = new EventTarget();
   device.name = 'XAuRobot (Sahte)';
   device.gatt = { connected: false,
-    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 'ab210776-333a-666b-2018-bdc2924135c0', getCharacteristics: async () => [ch] }] }; },
+    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 'ab210776-333a-666b-2018-bdc2924135c0', getCharacteristics: async () => [ch, led] }] }; },
     disconnect() { this.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); } };
   window.device = device;
   Object.defineProperty(Navigator.prototype, 'bluetooth', { configurable: true, get: () => ({ requestDevice: async () => device }) });
 };
-check('Bluetooth: doğrulanmadan hareket yok, doğrulanınca doğru bayt ve dur (sahte robot)', offlineUrl, async (page) => {
+check('Bluetooth: bağlanınca sohbet doğrudan robota gider; kapatılan komut gitmez (sahte robot)', offlineUrl, async (page) => {
+  const writes = () => page.evaluate(() => window.writes);
+  await say(page, 'ışıkları yak');
+  await page.waitForFunction(() => document.getElementById('messages').textContent.includes('Robot bağlı değil'));
   await page.click('#connect');
   await page.waitForFunction(() => document.getElementById('driver-status').textContent.includes('Sahte'));
-  await say(page, '1 saniye ileri git');
-  await page.waitForSelector('#activity .skipped');
-  assert.deepEqual(await page.evaluate(() => window.writes), []);
+  await page.evaluate(() => { window.writes.length = 0; });
+  await say(page, '1 saniye ileri git ve ışıkları yak');
+  await page.waitForFunction(() => window.writes.includes('018000018000') && window.writes.at(-1) === '03');
+  assert.equal((await writes()).at(-2), '000000000000', 'LED öncesi dur');
 
   await page.click('#lab-open');
+  await page.evaluate(() => { window.writes.length = 0; });
   await page.click('[data-command=forward1] button');
   await page.waitForFunction(() => window.writes.length === 2);
-  await page.check('[data-command=stop] [type=checkbox]');
-  await page.check('[data-command=forward1] [type=checkbox]');
+  await page.uncheck('[data-command=stop] [type=checkbox]');
   await page.screenshot({ path: `${OUT}laboratuvar.png` });
   await page.click('#lab-close');
   await page.evaluate(() => { window.writes.length = 0; });
-
   await say(page, '1 saniye ileri git');
-  await page.waitForFunction(() => window.writes.includes('018000018000') && window.writes.at(-1) === '000000000000');
+  await page.waitForSelector('#activity .skipped');
+  assert.deepEqual(await writes(), []);
 
   await page.evaluate(() => window.device.gatt.disconnect());
-  await page.waitForFunction(() => document.getElementById('driver-status').textContent === 'Simülatör');
+  await page.waitForFunction(() => document.getElementById('driver-status').textContent.startsWith('Simülatör'));
 }, { init: fakeBluetooth });
 
 check('telefon genişliğinde yatay taşma yok', offlineUrl, async (page) => {

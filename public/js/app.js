@@ -13,6 +13,7 @@ const TURN_KEY = 'cyber-talk-turn-seconds';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const history = [];
 let aiReady = false;
+let warnedSimulator = false;
 let request = 0; // Eski isteğin geç gelen planı robotu oynatmasın.
 
 const simulator = new SimulatorDriver();
@@ -106,6 +107,10 @@ async function handle(text) {
   if (plan.rejected) notice(`${plan.rejected} geçersiz eylem atlandı.`);
   if (plan.actions.length) {
     $('activity').replaceChildren();
+    if (runner.driver === simulator && navigator.bluetooth && !warnedSimulator) {
+      warnedSimulator = true;
+      notice('Robot bağlı değil, hareketler yalnızca ekranda. "Robota bağlan" düğmesine bas.');
+    }
     await runner.run(plan.actions);
   }
 }
@@ -148,7 +153,7 @@ $('mic').addEventListener('click', () => {
 // --- Bağlantı ---
 function renderConnection() {
   const real = runner.driver === ble;
-  $('driver-status').textContent = real ? `Robot: ${ble.name}` : 'Simülatör';
+  $('driver-status').textContent = real ? `Robot: ${ble.name}` : 'Simülatör (robot bağlı değil)';
   $('connect').textContent = real ? 'Bağlantıyı kes' : 'Robota bağlan';
   $('arena').style.opacity = real ? 0.35 : 1;
   const options = real ? ble.characteristics.map((c) => new Option(c.uuid, c.uuid)) : [];
@@ -167,10 +172,11 @@ $('connect').addEventListener('click', async () => {
     await stopAll();
     await ble.connect(extra ? [extra] : [], { showAll: $('show-all').checked });
     runner.driver = ble;
+    warnedSimulator = false;
     renderConnection();
     notice(ble.supports('stop')
       ? `${ble.name} bağlandı.`
-      : `${ble.name} bağlandı. Hareketler için önce Laboratuvar'da komutları doğrula.`);
+      : `${ble.name} bağlandı. Dur komutu kapalı olduğu için hareket etmeyecek; Laboratuvar'da "Dur"u işaretle.`);
   } catch (error) {
     // NotFoundError: kullanıcı pencereyi kapattı ya da bilinen servis yok.
     notice(error.name === 'NotFoundError'

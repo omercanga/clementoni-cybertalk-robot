@@ -92,13 +92,13 @@ test('runner: dur komutu bilinmiyorsa hareket başlamaz', async () => {
   assert.ok(events.includes('skipped'));
 });
 
-test('profil: hiçbir komut doğrulanmış başlamaz, bayt değişince doğrulama düşer', () => {
+test('profil: hazır komutlar açık gelir, bayt değişince kapanır', () => {
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   const p = new Profile(storage);
-  assert.ok(Object.keys(p.entries).every((id) => !p.isVerified(id)));
-  p.setVerified('stop', true);
-  assert.equal(new Profile(storage).isVerified('stop'), true);
+  assert.ok(Object.keys(p.entries).every((id) => p.isVerified(id)));
+  p.setVerified('led_on', false);
+  assert.equal(new Profile(storage).isVerified('led_on'), false, 'kullanıcının kapattığı komut kapalı kalır');
   p.setHex('stop', '5801');
   assert.equal(p.isVerified('stop'), false);
   for (const [id, hex] of [['led_on', ''], ['stop', '00/01']]) {
@@ -106,6 +106,14 @@ test('profil: hiçbir komut doğrulanmış başlamaz, bayt değişince doğrulam
     p.setVerified(id, true);
     assert.equal(p.isVerified(id), false, `${id} "${hex}" doğrulanamaz`);
   }
+});
+
+test('profil: eski kayıtta değişmemiş baytlar açılır, değiştirilenler korunur', () => {
+  const old = JSON.stringify({ stop: { hex: '000000000000', verified: false }, left1: { hex: '028000018000', verified: true }, right1: { hex: 'ff', verified: false } });
+  const p = new Profile({ getItem: (k) => (k.endsWith('v2') ? old : null), setItem() {} });
+  assert.equal(p.isVerified('stop'), true);
+  assert.deepEqual(p.entries.left1, { hex: '028000018000', verified: true });
+  assert.equal(p.isVerified('right1'), false);
 });
 
 test('hex ayrıştırma', () => {
@@ -122,6 +130,7 @@ test('BLE: yalnız doğrulanmış baytlar yazılır, FEBA istenmez', async () =>
     async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 's', getCharacteristics: async () => chars }] }; } };
   const profile = new Profile(null);
   const ble = new BleDriver({ profile, bluetooth: { requestDevice: async (o) => { options = o; return { name: 'CT', gatt, addEventListener() {} }; } } });
+  profile.setVerified('forward1', false);
   await ble.connect();
   assert.deepEqual(options.filters, [{ namePrefix: 'XAuRobot' }]);
   assert.equal(ble.supports('forward1'), false);

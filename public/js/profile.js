@@ -1,5 +1,5 @@
-// Komut adı → bayt eşlemesi. Kullanıcı robotta görüp onaylayana kadar hiçbiri doğrulanmış sayılmaz.
-// Adaylar aynı UUID'leri kullanan RoboMaker START'tan; kaynak ve kanıt: docs/PROTOCOL.md
+// Komut adı → bayt eşlemesi. Buradaki baytlar gerçek Cyber Talk'ta denendi (docs/PROTOCOL.md), hazır doğrulanmış gelir.
+// Kullanıcı bir baytı değiştirirse o komut yeniden doğrulanana kadar asistana kapanır.
 // LED efektleri "/" ile ayrılmış kareler olabilir; sürücü bunları sırayla tekrarlar.
 export const COMMANDS = [
   ['stop', 'Dur', '000000000000'],
@@ -17,7 +17,8 @@ export const COMMANDS = [
   ['led_off', 'LED kapalı', '00'],
 ].map(([id, label, hex]) => ({ id, label, hex }));
 
-const KEY = 'cyber-talk-profile-v2';
+const KEY = 'cyber-talk-profile-v3';
+const OLD_KEY = 'cyber-talk-profile-v2'; // Hazır baytların doğrulanmamış geldiği sürüm
 
 export function parseHex(text) {
   const hex = String(text).replace(/0x|[\s:,-]/gi, '');
@@ -29,11 +30,13 @@ export const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart
 export class Profile {
   constructor(storage) {
     this.storage = storage;
-    this.entries = Object.fromEntries(COMMANDS.map((c) => [c.id, { hex: c.hex, verified: false }]));
+    this.entries = Object.fromEntries(COMMANDS.map((c) => [c.id, { hex: c.hex, verified: true }]));
     try {
-      const saved = JSON.parse(storage?.getItem(KEY) ?? '{}');
+      const current = storage?.getItem(KEY);
+      const saved = JSON.parse(current ?? storage?.getItem(OLD_KEY) ?? '{}');
       for (const id of Object.keys(this.entries)) {
-        if (typeof saved[id]?.hex === 'string') this.entries[id] = { hex: saved[id].hex, verified: saved[id].verified === true };
+        const unchanged = !current && saved[id]?.hex === this.entries[id].hex;
+        if (typeof saved[id]?.hex === 'string' && !unchanged) this.entries[id] = { hex: saved[id].hex, verified: saved[id].verified === true };
       }
     } catch { /* bozuk kayıt: adaylarla devam */ }
   }

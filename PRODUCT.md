@@ -14,6 +14,7 @@ Oyuncak robotu konuşarak yönetmek: kullanıcı Türkçe bir cümle söyler, ro
 | "Etrafında dön" bir tam tur döndürür (±25°) | e2e, simülatör |
 | "Dur" 300 ms içinde hareketi keser, modele sormaz | e2e |
 | Her hareket "dur" komutuyla biter | birim + e2e |
+| Bağlıyken sohbetteki hareket ve ışık doğrudan robota gider | e2e, sahte robot |
 | Doğrulanmamış komut robota asistan tarafından gönderilmez | birim + e2e |
 | Model 20 örnek cümlenin en az 18'ini doğru eyleme çevirir | `npm run eval` (gerçek model) |
 | Yapay zekâ yoksa temel Türkçe komutlar çalışır | e2e |
