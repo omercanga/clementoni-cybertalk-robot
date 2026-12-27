@@ -8,6 +8,7 @@
     "start": "node server/server.js",
     "test": "node --test \"test/*.test.js\"",
     "e2e": "node test/e2e.mjs",
+    "setup:voice": "sh scripts/setup-voice.sh",
     "eval": "node scripts/eval.mjs",
     "verify": "node scripts/verify.mjs",
     "prepare": "git config core.hooksPath .githooks"

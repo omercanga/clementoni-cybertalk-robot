@@ -3,6 +3,8 @@ export const DIRECTIONS = ['forward', 'backward', 'left', 'right'];
 export const LED_EFFECTS = ['on', 'blink', 'alternate', 'off'];
 export const SONGS = ['nese', 'yildiz', 'robot'];
 export const SOUNDS = ['laugh', 'alarm', 'alien', 'laser'];
+/** Robotun cevaba eşlik eden bip duygusu. */
+export const MOODS = ['happy', 'curious', 'surprised', 'sad'];
 export const ACTION_TYPES = ['move', 'spin', 'led', 'music', 'sound', 'dance', 'wait', 'stop'];
 
 export const LIMITS = { actions: 12, moveSeconds: 10, waitSeconds: 10, turns: 3, replyChars: 400 };
@@ -52,6 +54,7 @@ export function validatePlan(raw) {
   const valid = cleaned.filter(Boolean);
   return {
     reply: typeof raw?.reply === 'string' ? raw.reply.slice(0, LIMITS.replyChars) : '',
+    mood: MOODS.includes(raw?.mood) ? raw.mood : 'happy',
     actions: valid.slice(0, LIMITS.actions),
     rejected: list.length - Math.min(valid.length, LIMITS.actions),
   };

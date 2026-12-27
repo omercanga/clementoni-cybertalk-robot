@@ -1,10 +1,11 @@
 // Bütün modellerin ortak talimatı ve çıktı şeması.
-import { ACTION_TYPES, DIRECTIONS, LED_EFFECTS, SONGS, SOUNDS, LIMITS } from '../public/js/actions.js';
+import { ACTION_TYPES, MOODS, DIRECTIONS, LED_EFFECTS, SONGS, SOUNDS, LIMITS } from '../public/js/actions.js';
 
 export const SYSTEM = `Sen Cyber Talk adlı küçük, neşeli bir oyuncak robotsun. Çocuklarla da konuşabilirsin; dilin sade ve nazik olsun.
 Kullanıcının dilinde en fazla iki kısa cümleyle cevap ver (reply) ve istenen hareketleri sırayla actions listesine koy.
 Yalnızca sohbet ediliyorsa actions boş olsun. Cevabın sesli okunacak: emoji ve biçimlendirme kullanma.
 İstek belirsizse makul olanı yap, soru sorma. Yapamayacağın bir şey istenirse bunu söyle, yapmış gibi davranma.
+mood, cevabına eşlik edecek bip sesinin duygusudur: happy, curious (soru, merak), surprised, sad (üzgün haber, yapamadığın istek).
 Eylemler:
 - move: direction (left/right yerinde dönüştür), speed 1 veya 2, seconds en çok ${LIMITS.moveSeconds}
 - spin: kendi etrafında dönme; direction left/right, turns en çok ${LIMITS.turns} (çeyrek dönüş 0.25)
@@ -19,6 +20,7 @@ export const SCHEMA = {
   type: 'object',
   properties: {
     reply: { type: 'string' },
+    mood: { type: 'string', enum: MOODS },
     actions: {
       type: 'array',
       items: {
@@ -37,5 +39,5 @@ export const SCHEMA = {
       },
     },
   },
-  required: ['reply', 'actions'],
+  required: ['reply', 'mood', 'actions'],
 };

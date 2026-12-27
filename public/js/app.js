@@ -7,10 +7,12 @@ import { RobotAudio } from './robot-audio.js';
 import { DEFAULT_TURN_SECONDS, Runner, sleep } from './runner.js';
 import { startView } from './sim-view.js';
 import { SimulatorDriver } from './simulator.js';
-import { canListen, hush, listen, speak } from './speech.js';
+import { canListen, listen } from './speech.js';
+import { ComputerVoice } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
-const AUDIO_KEY = 'cyber-talk-audio-mode';
+const AUDIO_KEY = 'cyber-talk-audio-mode-v2';
+const VOICE_KEY = 'cyber-talk-voice';
 const TURN_KEY = 'cyber-talk-turn-seconds';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const history = [];
@@ -20,6 +22,7 @@ let request = 0; // Eski isteğin geç gelen planı robotu oynatmasın.
 
 const simulator = new SimulatorDriver();
 const player = new Player();
+const voice = new ComputerVoice();
 const profile = new Profile(localStorage);
 const ble = new BleDriver({
   bluetooth: navigator.bluetooth,
@@ -34,14 +37,18 @@ const ble = new BleDriver({
   },
 });
 const robotAudio = new RobotAudio({ ble, onError: (error) => notice(`Robottan ses çıkmadı: ${error.message}`) });
-/** 'mixed' (varsayılan): müzik robottan, konuşma bilgisayardan; 'robot': hepsi robottan; 'computer': hepsi bilgisayardan. */
+/** 'mixed' (varsayılan): müzik ve duygu bipleri robottan, konuşma bilgisayardan; 'robot': hepsi robottan; 'computer': hepsi bilgisayardan. */
 const audioMode = () => (runner.driver === ble && ble.canPlayAudio ? localStorage.getItem(AUDIO_KEY) ?? 'mixed' : 'computer');
 const musicOutput = () => (audioMode() === 'computer' ? player : robotAudio);
 const sound = {
   play: (name) => musicOutput().play(name),
   effect: (name) => musicOutput().effect(name),
-  say: (text) => (audioMode() === 'robot' ? robotAudio.say(text) : speak(text)),
-  stop: () => { robotAudio.stop(); player.stop(); },
+  say: (text, mood) => {
+    if (audioMode() === 'robot') return robotAudio.say(text);
+    if (audioMode() === 'mixed') robotAudio.beep(mood);
+    voice.say(text);
+  },
+  stop: () => { robotAudio.stop(); player.stop(); voice.stop(); },
 };
 const runner = new Runner({
   driver: simulator,
@@ -71,7 +78,6 @@ function showActivity(event) {
 
 async function stopAll() {
   request++;
-  hush();
   await runner.stop();
 }
 
@@ -115,7 +121,7 @@ async function handle(text) {
     addMessage('robot', plan.reply);
     history.push({ role: 'user', text }, { role: 'model', text: plan.reply });
   }
-  const say = () => { if (plan.reply && $('speak').checked) sound.say(plan.reply); };
+  const say = () => { if (plan.reply && $('speak').checked) sound.say(plan.reply, plan.mood); };
   if (plan.rejected) notice(`${plan.rejected} geçersiz eylem atlandı.`);
   if (plan.actions.length) {
     $('activity').replaceChildren();
@@ -152,7 +158,7 @@ if (!canListen) {
 }
 $('mic').addEventListener('click', () => {
   if (cancelListening) return cancelListening();
-  hush();
+  voice.stop();
   setListening(true);
   cancelListening = listen({
     onInterim: (t) => { $('text').value = t; if (isStop(t)) stopAll(); },
@@ -239,6 +245,11 @@ function renderCommands() {
     return row;
   }));
 }
+$('voice').addEventListener('change', (e) => {
+  voice.engine = e.target.value;
+  localStorage.setItem(VOICE_KEY, voice.engine);
+});
+$('voice-test').addEventListener('click', () => voice.say('Merhaba! Ben Cyber Talk. Bugün hava çok güzel, birlikte oynayalım mı?'));
 $('audio-test').addEventListener('click', async () => {
   if (!ble.canPlayAudio) return logBle('Ses denemesi için önce robota bağlan.');
   await stopAll();
@@ -266,10 +277,15 @@ addMessage('robot', 'Merhaba! Ben Cyber Talk. Ne yapmamı istersin?');
 try {
   const status = await (await fetch('/api/status')).json();
   aiReady = status.ai;
+  const names = { piper: 'Doğal ses (Piper)', yelda: 'Mac sesi (Yelda)', browser: 'Tarayıcının sesi' };
+  const voices = [...status.voices, 'browser'];
+  $('voice').replaceChildren(...voices.map((v) => new Option(names[v], v)));
+  const savedVoice = localStorage.getItem(VOICE_KEY);
+  $('voice').value = voice.engine = voices.includes(savedVoice) ? savedVoice : voices[0];
   $('brain-status').textContent = aiReady ? `Yapay zekâ: ${status.label}` : 'Çevrimdışı: temel komutlar';
 } catch {
   $('brain-status').textContent = 'Sunucuya ulaşılamıyor: temel komutlar';
 }
 
 // e2e kontrolü için salt okunur bakış.
-window.__cyberTalk = { simulator, runner, player, knownServices: KNOWN_SERVICES };
+window.__cyberTalk = { voice, simulator, runner, player, knownServices: KNOWN_SERVICES };

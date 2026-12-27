@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClaude } from './claude.js';
 import { createGemini } from './gemini.js';
-import { canSpeak, synthesize } from './tts.js';
+import { availableVoices, synthesize } from './tts.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -42,14 +42,14 @@ function parseChat(body) {
   return { text, history };
 }
 
-export function createApp({ plan = null, label = null, tts = canSpeak ? synthesize : null } = {}) {
+export function createApp({ plan = null, label = null, tts = synthesize, voices = availableVoices() } = {}) {
   return createServer(async (req, res) => {
     try {
       const { hostname } = new URL(`http://${req.headers.host}`);
       if (hostname !== 'localhost' && hostname !== '127.0.0.1') return json(res, 403, { error: 'Yasak adres' });
       const { pathname } = new URL(req.url, 'http://localhost');
 
-      if (pathname === '/api/status' && req.method === 'GET') return json(res, 200, { ai: plan !== null, label });
+      if (pathname === '/api/status' && req.method === 'GET') return json(res, 200, { ai: plan !== null, label, voices });
 
       if (pathname === '/api/chat' && req.method === 'POST') {
         if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Yasak kaynak' });
@@ -64,12 +64,13 @@ export function createApp({ plan = null, label = null, tts = canSpeak ? synthesi
 
       if (pathname === '/api/tts' && req.method === 'POST') {
         if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Yasak kaynak' });
-        if (!tts) return json(res, 501, { error: 'Bu bilgisayarda ses üretilemiyor' });
         const body = await readBody(req);
         const { text } = parseChat(body);
-        if (body.rate !== 4000 && body.rate !== 8000) return json(res, 400, { error: 'Geçersiz örnekleme hızı' });
+        const { voice = 'yelda', rate = 22050 } = body;
+        if (rate !== 4000 && rate !== 22050) return json(res, 400, { error: 'Geçersiz örnekleme hızı' });
+        if (!voices.includes(voice)) return json(res, 501, { error: 'Bu ses kurulu değil' });
         let wav;
-        try { wav = await tts(text, body.rate); }
+        try { wav = await tts(text, { voice, rate }); }
         catch (error) { return json(res, 502, { error: error.message }); }
         res.writeHead(200, { ...HEADERS, 'content-type': 'audio/wav' });
         return res.end(wav);

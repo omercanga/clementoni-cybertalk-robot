@@ -19,6 +19,7 @@ ses/yazı → brain (Claude | Gemini | çevrimdışı) → validatePlan → Runn
 - **Beyin değiştirilebilir.** `BRAIN` ayarı seçer; talimat ve şema `server/prompt.js` içinde ortaktır. Yeni model = `plan({ text, history })` döndüren yeni dosya ve `npm run eval`.
 - **Claude, kurulu Claude Code üzerinden çağrılır.** API anahtarı gerekmez ama yalnız bu bilgisayarda çalışır; telefon sürümü için API gerekir.
 - **Ses robottan ya da bilgisayardan çıkar.** Bağlıyken müzik ve efekt robottan, konuşma bilgisayardan çıkar; Laboratuvar'dan değiştirilebilir. Neden: kullanıcı robottan çıkan konuşmayı anlaşılmaz buldu. Mikrofonlu anlaşılırlık ölçümleri odadaki sesler karıştığı için kesin değildir. Robotun tek hoparlörü olduğundan konuşma, müzik ve efekt sıraya girer.
-- **Robotun konuşması Mac'in `say` komutuyla üretilir** (`server/tts.js`). Tarayıcının sesli okuması dosyaya alınamıyor. Telefon sürümünde başka bir ses kaynağı gerekecek.
+- **Konuşma yerel motorlarla üretilir** (`server/tts.js`): Piper kuruluysa o, yoksa Mac'in `say` komutu, o da yoksa tarayıcının sesi. Telefon sürümünde başka bir ses kaynağı gerekecek; Piper modelinin lisansı ticari kullanıma kapalı.
+- **Robot konuşmaya duygu bipiyle eşlik eder.** Model cevapla birlikte `mood` seçer; bipler hoparlörün güçlü aralığındadır.
 - **Ses çalarken LED bitleri ses bitleriyle birlikte yazılır**, çünkü ses kipi de LED kanalından açılır.
 - **Tur süresi ayarlanabilir.** Robotta konum sensörü yok; dönüş zamanla ölçülür, zemine ve pile göre değişir.

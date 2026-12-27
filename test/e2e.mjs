@@ -111,7 +111,10 @@ check('cevap robotun hoparlörüne gider, "dur" keser, bilgisayar seçilebilir (
   await say(page, 'gözlerini kapat');
   await idle(page);
   await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(() => window.audio), 0, 'karma kipte konuşma robota gitmez');
+  await page.waitForFunction(() => window.audio > 5 && window.writes.at(-2) === '10');
+  assert.ok(await page.evaluate(() => window.audio) < 100, 'karma kipte robota yalnız kısa bip gider');
+  await page.waitForFunction(() => window.__cyberTalk.voice.engine === 'browser' || window.__cyberTalk.voice.speaking);
+  await page.evaluate(() => { window.audio = 0; });
   await page.click('#lab-open');
   await page.screenshot({ path: `${OUT}ses.png` });
   await page.click('#lab-close');
@@ -127,7 +130,7 @@ check('cevap robotun hoparlörüne gider, "dur" keser, bilgisayar seçilebilir (
   await page.check('[name=audio][value=robot]');
   await page.click('#lab-close');
   await say(page, 'gözlerini kapat');
-  await page.waitForFunction((before) => window.audio > before + 20, n);
+  await page.waitForFunction((before) => window.audio > before + 100, n);
 }, { init: fakeBluetooth });
 
 check('yeni şarkı eskisini keser', offlineUrl, async (page) => {

@@ -19,7 +19,10 @@ Başka model için `cp .env.example .env` ile ayar dosyası oluştur, `BRAIN` de
 Robot Bluetooth listesinde `XAuRobot` adıyla görünür. İlk bağlantıda komutları doğrulamak için [docs/PROTOCOL.md](docs/PROTOCOL.md) adımlarını izle.
 
 ## Robotun hoparlörü
-Bağlıyken müzik ve efektler robottan, konuşma bilgisayardan çıkar; Laboratuvar'dan değiştirilebilir. Robotun konuşması yalnızca macOS'ta çalışır (Türkçe "Yelda" sesi).
+Bağlıyken müzik, efektler ve duygu bipleri robottan, konuşma bilgisayardan çıkar; Laboratuvar'dan değiştirilebilir. Robottan konuşma yalnızca macOS'ta çalışır.
+
+## Doğal konuşma sesi
+`npm run setup:voice` Piper'ın Türkçe sesini `.voice/` klasörüne kurar (Python 3 gerekir, yaklaşık 63 MB model). Metin internete gitmez. Ses modelinin lisansı CC BY-NC-SA 4.0'dır, ticari kullanılamaz. Kurulu değilse Mac'in ya da tarayıcının sesi kullanılır.
 
 ## Belgeler
 [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md) · [SECURITY.md](SECURITY.md) · [CLAUDE.md](CLAUDE.md)

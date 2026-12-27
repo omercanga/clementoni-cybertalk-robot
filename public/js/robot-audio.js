@@ -1,6 +1,6 @@
 // Konuşma, şarkı ve efektleri robotun hoparlörüne sırayla gönderir.
 import { encodeAdpcm } from './adpcm.js';
-import { EFFECTS, SONGS } from './player.js';
+import { EFFECTS, MOOD_BEEPS, SONGS } from './player.js';
 
 // Mac mikrofonuyla ölçüldü (docs/PROTOCOL.md): ilk örnek düşük 4 bitte, robot saniyede yaklaşık 3910 örnek çalar.
 export const ROBOT_RATE = 3910;
@@ -107,6 +107,7 @@ export class RobotAudio {
 
   play(name) { return this.#add(() => renderNotes(SONGS[name], ROBOT_RATE)); }
   effect(name) { return this.#add(() => renderNotes(EFFECTS[name], ROBOT_RATE, { effect: true })); }
+  beep(mood) { return this.#add(() => renderNotes(MOOD_BEEPS[mood], ROBOT_RATE, { effect: true })); }
   say(text) {
     const { signal } = this.#ac;
     const pcm = this.speech(text, SPEECH_RATE, signal);

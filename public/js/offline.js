@@ -66,5 +66,5 @@ export function offlinePlan(text) {
     .flatMap((c) => parseClause(c.trim()));
   return actions.length
     ? { reply: 'Tamam, yapıyorum!', actions }
-    : { reply: 'Bunu anlayamadım. "Etrafında dön", "ışıkları yak" ya da "müzik çal" diyebilirsin.', actions: [] };
+    : { reply: 'Bunu anlayamadım. "Etrafında dön", "ışıkları yak" ya da "müzik çal" diyebilirsin.', mood: 'curious', actions: [] };
 }

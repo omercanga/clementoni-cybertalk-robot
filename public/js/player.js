@@ -11,6 +11,14 @@ export const EFFECTS = {
   laser: { bpm: 900, notes: [[96,1],[91,1],[86,1],[81,1],[76,1],[71,1],[66,1]] },
 };
 
+/** Konuşmaya eşlik eden kısa duygu bipleri; robot hoparlörünün güçlü aralığında (yaklaşık 590-1050 Hz). */
+export const MOOD_BEEPS = {
+  happy: { bpm: 600, notes: [[76, 1], [79, 1], [84, 2]] },
+  curious: { bpm: 480, notes: [[76, 1], [74, 1], [81, 2]] },
+  surprised: { bpm: 700, notes: [[74, 1], [84, 3], [81, 1]] },
+  sad: { bpm: 260, notes: [[79, 1], [76, 1], [74, 2]] },
+};
+
 export class Player {
   #ctx = null;
   #active = new Set();

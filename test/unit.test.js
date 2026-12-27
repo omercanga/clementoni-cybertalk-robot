@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodeAdpcm, encodeAdpcm } from '../public/js/adpcm.js';
-import { LIMITS, validatePlan } from '../public/js/actions.js';
+import { LIMITS, MOODS, validatePlan } from '../public/js/actions.js';
 import { AUDIO_CHARACTERISTIC, BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
-import { SONGS } from '../public/js/player.js';
+import { MOOD_BEEPS, SONGS } from '../public/js/player.js';
 import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
 import { RobotAudio, clarify, renderNotes, wavToPcm } from '../public/js/robot-audio.js';
 import { Runner } from '../public/js/runner.js';
 import { SimulatorDriver } from '../public/js/simulator.js';
-import { canSpeak, synthesize } from '../server/tts.js';
+import { availableVoices, synthesize } from '../server/tts.js';
 import { createClaude } from '../server/claude.js';
 import { createGemini } from '../server/gemini.js';
 import { chooseBrain, createApp } from '../server/server.js';
@@ -29,7 +29,7 @@ test('plan: bilinmeyen eylem reddedilir, süreler sınırlanır', () => {
     { type: 'spin', direction: 'right', turns: 1 },
   ]);
   assert.equal(validatePlan({ actions: Array(50).fill({ type: 'dance' }) }).actions.length, LIMITS.actions);
-  assert.deepEqual(validatePlan(null), { reply: '', actions: [], rejected: 0 });
+  assert.deepEqual(validatePlan(null), { reply: '', mood: 'happy', actions: [], rejected: 0 });
 });
 
 test('çevrimdışı Türkçe komutlar', () => {
@@ -164,7 +164,7 @@ test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
   const reply = (body, ok = true) => async (url, init) => { call = { url, init }; return { ok, status: ok ? 200 : 429, json: async () => body }; };
   const good = { candidates: [{ content: { parts: [{ text: 'düşünce', thought: true }, { text: '{"reply":"Olur","actions":[{"type":"hack"},{"type":"dance"}]}' }] } }] };
   const plan = await createGemini({ apiKey: 'gizli', model: 'm', fetch: reply(good) })({ text: 'dans', history: [] });
-  assert.deepEqual(plan, { reply: 'Olur', actions: [{ type: 'dance' }], rejected: 1 });
+  assert.deepEqual(plan, { reply: 'Olur', mood: 'happy', actions: [{ type: 'dance' }], rejected: 1 });
   assert.ok(!call.url.includes('gizli'));
   assert.equal(call.init.headers['x-goog-api-key'], 'gizli');
   await assert.rejects(createGemini({ apiKey: 'gizli', fetch: reply({ error: { status: 'RESOURCE_EXHAUSTED' } }, false) })({ text: 'x', history: [] }),
@@ -174,7 +174,7 @@ test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
 
 test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   const { request } = await import('node:http');
-  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), label: 'm', tts: async () => Buffer.from('x') });
+  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), label: 'm', tts: async () => Buffer.from('x'), voices: ['yelda'] });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   t.after(() => app.close());
   const { port } = app.address();
@@ -192,9 +192,10 @@ test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   assert.equal(await post({ origin }, '{bozuk'), 400);
   assert.equal(await post({ origin }, JSON.stringify({ text: 'x'.repeat(20000) })), 413);
   const tts = (body, h = { origin }) => send('/api/tts', { method: 'POST', headers: h, body: JSON.stringify(body) });
-  assert.equal(await tts({ text: 'selam', rate: 8000 }), 200);
+  assert.equal(await tts({ text: 'selam', rate: 4000 }), 200);
   assert.equal(await tts({ text: 'selam', rate: 44100 }), 400);
-  assert.equal(await tts({ text: 'selam', rate: 8000 }, {}), 403);
+  assert.equal(await tts({ text: 'selam', voice: 'piper' }), 501);
+  assert.equal(await tts({ text: 'selam' }, {}), 403);
   assert.equal(await send('/..%2f.env.example'), 404);
   assert.equal(await send('/%E0%A4%A'), 400);
   assert.equal(await send('/'), 200);
@@ -205,7 +206,7 @@ test('Claude: araçsız çalışır, metin argümana girmez, plan temizlenir', a
   const run = (out) => async (args, input) => { call = { args, input }; return out; };
   const history = [{ role: 'user', text: 'selam' }, { role: 'model', text: 'Merhaba' }];
   const ok = JSON.stringify({ is_error: false, structured_output: { reply: 'Olur', actions: [{ type: 'dance' }, { type: 'hack' }] } });
-  assert.deepEqual(await createClaude({ run: run(ok) })({ text: '--dans $(x)', history }), { reply: 'Olur', actions: [{ type: 'dance' }], rejected: 1 });
+  assert.deepEqual(await createClaude({ run: run(ok) })({ text: '--dans $(x)', history }), { reply: 'Olur', mood: 'happy', actions: [{ type: 'dance' }], rejected: 1 });
   assert.equal(call.args[call.args.indexOf('--tools') + 1], '');
   for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--disable-slash-commands']) assert.ok(call.args.includes(flag), flag);
   assert.ok(!call.args.some((a) => a.includes('--dans')));
@@ -267,7 +268,7 @@ test('robot sesi: durdurunca kuyruk boşalır, motor dur komutu beklemez', async
   const { ble, log } = await audioRobot();
   const audio = new RobotAudio({ ble, speech: async () => new Int16Array(80000) });
   const all = Promise.all([audio.say('uzun'), audio.play('nese')]);
-  await new Promise((r) => setTimeout(r, 200));
+  while (log.filter(([k]) => k === 'ses').length < 8) await new Promise((r) => setTimeout(r, 5));
   const t = performance.now();
   audio.stop();
   await ble.send('stop');
@@ -321,9 +322,21 @@ test('şarkı notaları hoparlörün güçlü aralığına taşınır, efektler 
   assert.ok(Math.abs(strongest(renderNotes({ bpm: 60, notes: [[96, 1]] }, 3910, { effect: true })) - 1046.5) < 6);
 });
 
-test('Mac Türkçe sesi WAV üretir', { skip: !canSpeak }, async () => {
-  const wav = await synthesize('-v Merhaba [[rate 1]]', 8000);
-  const pcm = wavToPcm(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength));
-  assert.ok(pcm.length > 4000 && pcm.length < 80000, `${pcm.length} örnek`);
-  assert.ok(Math.max(...pcm) > 10000);
+for (const voice of ['yelda', 'piper']) {
+  test(`Türkçe ses üretilir: ${voice}`, { skip: !availableVoices().includes(voice) }, async () => {
+    const wav = await synthesize('-v Merhaba [[rate 1]]', { voice });
+    const pcm = wavToPcm(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength));
+    assert.ok(pcm.length > 10000 && pcm.length < 200000, `${pcm.length} örnek`);
+    assert.ok(Math.max(...pcm) > 10000);
+  });
+}
+
+test('duygu bipleri: bilinmeyen duygu mutlu sayılır, kısa ve robotun aralığında', () => {
+  assert.equal(validatePlan({ mood: 'öfke' }).mood, 'happy');
+  assert.equal(validatePlan({ mood: 'sad' }).mood, 'sad');
+  for (const mood of MOODS) {
+    const { notes, bpm } = MOOD_BEEPS[mood];
+    assert.ok(notes.every(([m]) => m >= 74 && m <= 84), mood);
+    assert.ok(renderNotes({ notes, bpm }, 3910, { effect: true }).length < 3910, `${mood} 1 sn altında`);
+  }
 });

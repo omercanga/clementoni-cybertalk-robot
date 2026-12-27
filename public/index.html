@@ -79,10 +79,15 @@
   </table>
   <h3>Robotun sesi</h3>
   <div class="audio-output">
-    <label><input type="radio" name="audio" value="mixed"> Müzik robottan, konuşma bilgisayardan</label>
+    <label><input type="radio" name="audio" value="mixed"> Müzik ve bipler robottan, konuşma bilgisayardan</label>
     <label><input type="radio" name="audio" value="robot"> Hepsi robottan (konuşma zor anlaşılır)</label>
     <label><input type="radio" name="audio" value="computer"> Hepsi bilgisayardan</label>
     <button id="audio-test" type="button">Robotun konuşmasını dene</button>
+  </div>
+  <h3>Konuşma sesi</h3>
+  <div class="audio-output">
+    <label>Bilgisayarın sesi <select id="voice"><option value="browser">Tarayıcının sesi</option></select></label>
+    <button id="voice-test" type="button">Konuşmayı dene</button>
   </div>
   <h3>Bluetooth kaydı</h3>
   <pre id="ble-log" tabindex="0">Henüz bağlantı yok.</pre>
