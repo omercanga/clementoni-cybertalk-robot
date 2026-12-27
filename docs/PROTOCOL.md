@@ -22,7 +22,8 @@ Notlar:
   - Çalma hızı yaklaşık 3910 örnek/sn. Robot çalmaya yaklaşık 0,5 sn biriktirdikten sonra başlar; `10` yazıldıktan sonra da tamponu (yaklaşık 0,5 sn) çalmaya devam eder.
   - Ses sırasında LED için `14 | led` yazmak sesi bozmaz.
   - Hoparlör 800-900 Hz'te çınlar, 500 Hz bundan yaklaşık 35 dB zayıf. `clarify()` bunu dengeler.
-  - Dengelemeden sonra bile robottan çıkan konuşma, bilgisayardaki konuşma tanıma modeline göre anlaşılmıyor. Hoparlör modeli 0,94 öngörüyordu, gerçekte en çok 0,43 ölçüldü; aradaki farkın sebebi bulunamadı.
+  - Müzik: 660-785 Hz notalar 1300-1570 Hz'tekilerden yaklaşık 3 kat güçlü kaydedildi; şarkılar bu yüzden 494-932 Hz'e taşınır.
+  - Konuşma kullanıcıya göre anlaşılmıyor. Konuşma tanımayla yapılan ölçümler **kesin değil:** kayıtlara odadaki sesler karıştı, Mac hoparlörüyle yapılan kontrol bile 0,69 aldı. Tekrarlamak için sessiz oda ve kontrol kaydı gerekir.
 - Ses paketleri tek tek gider. 4'lü kümelerde Mac'in tamponu 300 paketin 213'ünde doluydu; kayıp paket ADPCM'i bozar.
 - Robot bağlıyken yayın yapmaz, yani listede görünmez. Aynı anda tek yerden bağlan.
 

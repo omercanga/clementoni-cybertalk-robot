@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { decodeAdpcm, encodeAdpcm } from '../public/js/adpcm.js';
 import { LIMITS, validatePlan } from '../public/js/actions.js';
 import { AUDIO_CHARACTERISTIC, BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
+import { SONGS } from '../public/js/player.js';
 import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
 import { RobotAudio, clarify, renderNotes, wavToPcm } from '../public/js/robot-audio.js';
@@ -303,11 +304,21 @@ test('netleştirme hoparlörün çınladığı 850 Hz\'i bastırır, sınırı a
   assert.ok(tone(850).every((v) => Math.abs(v) <= 26000));
 });
 
-test('notalar robotun çalabildiği aralığa taşınır', () => {
-  const a4 = renderNotes({ bpm: 60, notes: [[69, 1]] }, 3910);
-  assert.ok(power(a4, 1760, 3910) > 20 * power(a4, 440, 3910));
-  const laser = renderNotes({ bpm: 60, notes: [[96, 1]] }, 3910);
-  assert.ok(power(laser, 1046.5, 3910) > 20 * power(laser, 1817, 3910));
+test('şarkı notaları hoparlörün güçlü aralığına taşınır, efektler örnekleme sınırına sığar', () => {
+  const strongest = (pcm) => {
+    let best = [0, 0];
+    for (let f = 200; f < 1950; f += 5) { const p = power(pcm, f, 3910); if (p > best[1]) best = [f, p]; }
+    return best[0];
+  };
+  for (const [name, { bpm, notes }] of Object.entries(SONGS)) {
+    const top = Math.max(...notes.map(([m]) => m));
+    for (const midi of new Set(notes.map(([m]) => m))) {
+      const pcm = renderNotes({ bpm, notes: [[top, 1], [midi, 1]] }, 3910);
+      const f = strongest(pcm.slice(pcm.length / 2));
+      assert.ok(f >= 485 && f <= 940, `${name} ${midi}: ${f} Hz`);
+    }
+  }
+  assert.ok(Math.abs(strongest(renderNotes({ bpm: 60, notes: [[96, 1]] }, 3910, { effect: true })) - 1046.5) < 6);
 });
 
 test('Mac Türkçe sesi WAV üretir', { skip: !canSpeak }, async () => {
