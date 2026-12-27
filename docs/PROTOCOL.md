@@ -10,14 +10,20 @@ Kanallar bizim robottan okundu (27 Aralık 2026). Anlamları, aynı UUID'leri ku
 | `c2` | LED | 1 bayt: 01 sol, 02 sağ, 03 ikisi, 00 kapalı | **Çalışıyor:** değerler geri okundu, kullanıcı ışıkların yanıp söndüğünü gördü |
 | `b1` | Düğme | bildirim | Denenmedi |
 | `b2` | START'ta sensör akışı | bildirim | Yaklaşık 10 saniyede hiç bildirim gelmedi |
-| `a3` | Robota ses: IMA ADPCM, 20 baytlık paketler, gerçek zaman hızında. Önce `c2`'ye `14`, bitince `10` | yazma | **Ses çıkıyor.** 4 kHz (8 kHz denemeleri kullanıcıya göre çok kötü). Bit sırası Laboratuvar'daki denemelerle seçilecek |
+| `a3` | Robota ses: IMA ADPCM, 20 baytlık paketler, gerçek zaman hızında. Önce `c2`'ye `14`, bitince `10` | yazma | **Çalışıyor,** ama konuşma zor anlaşılıyor |
 | `a4` | START'ta sensör ayarı | yazma | Bu robotta yok |
 | `08000000-0001-11e1-ac36-0002a5d5c51b`, `40000000-…` | Robotun mikrofonu olabilir (varsayım) | bildirim | Denenmedi |
 
 Notlar:
 - START notlarına göre motorda ara hız yok (04–FF hepsi tam hız). Cyber Talk kılavuzu 2 hız diyor; hız 2 için `FF` yalnızca adaydır.
 - Yanıp sönmeyi uygulama yapar: `03/00` gibi kareler 350 ms arayla gönderilir.
-- Ses paketleri 10 ms arayla gider. Mac'te ölçüldü: tek tek 10 ms ve 5 ms aralıkta tampon taşmıyor, 4'lü kümelerde 300 paketin 213'ünde doluydu. Kayıp paket ADPCM'i bozar, o yüzden küme gönderilmez.
+- **Ses, Mac mikrofonuyla ölçüldü:**
+  - Standart IMA ADPCM, ilk örnek düşük 4 bitte (kayan tonda beklenen frekanstaki enerji %88; ters sırada %39).
+  - Çalma hızı yaklaşık 3910 örnek/sn. Robot çalmaya yaklaşık 0,5 sn biriktirdikten sonra başlar; `10` yazıldıktan sonra da tamponu (yaklaşık 0,5 sn) çalmaya devam eder.
+  - Ses sırasında LED için `14 | led` yazmak sesi bozmaz.
+  - Hoparlör 800-900 Hz'te çınlar, 500 Hz bundan yaklaşık 35 dB zayıf. `clarify()` bunu dengeler.
+  - Dengelemeden sonra bile robottan çıkan konuşma, bilgisayardaki konuşma tanıma modeline göre anlaşılmıyor. Hoparlör modeli 0,94 öngörüyordu, gerçekte en çok 0,43 ölçüldü; aradaki farkın sebebi bulunamadı.
+- Ses paketleri tek tek gider. 4'lü kümelerde Mac'in tamponu 300 paketin 213'ünde doluydu; kayıp paket ADPCM'i bozar.
 - Robot bağlıyken yayın yapmaz, yani listede görünmez. Aynı anda tek yerden bağlan.
 
 ## Doğrulama sırası

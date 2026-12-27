@@ -2,46 +2,67 @@
 import { encodeAdpcm } from './adpcm.js';
 import { EFFECTS, SONGS } from './player.js';
 
-/** Laboratuvar'da kulakla seçilen biçimler. Robot 4 kHz çalar; bit sırası ve netleştirme denenir. */
-export const AUDIO_FORMATS = {
-  1: { rate: 4000, lowFirst: true, clear: false, word: 'Bir' },
-  2: { rate: 4000, lowFirst: false, clear: false, word: 'İki' },
-  3: { rate: 4000, lowFirst: true, clear: true, word: 'Üç' },
-  4: { rate: 4000, lowFirst: false, clear: true, word: 'Dört' },
-};
+// Mac mikrofonuyla ölçüldü (docs/PROTOCOL.md): ilk örnek düşük 4 bitte, robot saniyede yaklaşık 3910 örnek çalar.
+export const ROBOT_RATE = 3910;
+const LOW_FIRST = true;
+const SPEECH_RATE = 4000; // aradaki %2 fark yalnızca sesi hafif kalınlaştırır
 
-/** Dar bantta anlaşılırlık: uğultuyu kes, tizleri (ünsüzleri) güçlendir, kısık heceleri yükselt. */
-export function clarify(pcm, rate) {
-  const keep = Math.exp((-2 * Math.PI * 250) / rate);
-  let low = 0;
-  let previous = 0;
-  let level = 0;
-  const shaped = Float32Array.from(pcm, (v) => {
-    low = keep * low + (1 - keep) * v;
-    const high = v - low;
-    const out = high - 0.6 * previous;
-    previous = high;
-    return out;
-  });
-  const peak = shaped.reduce((m, v) => Math.max(m, Math.abs(v)), 1);
-  return Int16Array.from(shaped, (v) => {
-    const x = v / peak;
-    level = Math.max(Math.abs(x), level * Math.exp(-1 / (rate * 0.05)));
-    return 18000 * x / Math.max(0.15, level) ** 0.5;
+// Robot hoparlörünün ölçülen tepkisini dengeleyen kazançlar [Hz, dB]. 800-900 Hz'te güçlü çınlar, 500 Hz altını çalamaz.
+const SPEAKER_EQ = [[0, -60], [200, -40], [300, -20], [400, 5], [500, 13], [600, 3], [700, -2], [800, -11], [900, -10.5], [1000, -5.5], [1100, -4], [1200, -1.5], [1300, 2], [1400, 1], [1500, 0], [1600, 1.5], [1700, -2], [1800, 1.5], [2000, 1.5]];
+const TAPS = 101;
+
+function equalizer(rate) {
+  const gain = (f) => {
+    const i = Math.max(1, SPEAKER_EQ.findIndex(([hz]) => hz >= f));
+    const [[f0, g0], [f1, g1]] = [SPEAKER_EQ[i - 1], SPEAKER_EQ[i]];
+    return 10 ** ((g0 + ((g1 - g0) * (f - f0)) / (f1 - f0)) / 20);
+  };
+  const bins = 256;
+  return Float64Array.from({ length: TAPS }, (_, n) => {
+    const t = n - (TAPS - 1) / 2;
+    let sum = 0;
+    for (let k = 0; k < bins; k++) sum += gain(((k + 0.5) * rate) / 2 / bins) * Math.cos((Math.PI * (k + 0.5) * t) / bins);
+    return (sum / bins) * (0.5 - 0.5 * Math.cos((2 * Math.PI * (n + 1)) / (TAPS + 1)));
   });
 }
+
+/** Konuşmayı robotun hoparlörü için hazırlar: tepkiyi dengele, kısık heceleri yükselt. */
+export function clarify(pcm, rate) {
+  const taps = equalizer(rate);
+  const shaped = Float64Array.from({ length: pcm.length + TAPS }, (_, i) => {
+    let sum = 0;
+    for (let k = Math.max(0, i - pcm.length + 1); k < TAPS && k <= i; k++) sum += taps[k] * pcm[i - k];
+    return sum;
+  });
+  const normalize = (x, to) => {
+    const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-9);
+    return x.map((v) => (v * to) / peak);
+  };
+  let level = 0;
+  const decay = Math.exp(-1 / (rate * 0.03));
+  const even = normalize(shaped, 1).map((v) => {
+    level = Math.max(Math.abs(v), level * decay);
+    return v / Math.sqrt(Math.max(0.08, level));
+  });
+  return Int16Array.from(normalize(even, 26000));
+}
+
+const HIGHEST_NOTE = 93; // 1760 Hz
 
 export function renderNotes({ bpm, notes }, rate) {
   const beat = 60 / bpm;
   const pcm = new Int16Array(Math.ceil(notes.reduce((sum, [, b]) => sum + b, 0) * beat * rate));
+  // Hoparlör yaklaşık 600-1800 Hz çalar: melodiyi bozmadan sığan en tiz oktava taşı.
+  const top = Math.max(...notes.map(([midi]) => midi));
+  const shift = 12 * Math.floor((HIGHEST_NOTE - top) / 12);
   let start = 0;
   for (const [midi, beats] of notes) {
-    const freq = 440 * 2 ** ((midi - 69) / 12);
-    const phase = (2 * Math.PI * freq) / rate; // kare dalga 4 kHz'te cızırdar
+    const freq = 440 * 2 ** ((midi + shift - 69) / 12);
+    const phase = (2 * Math.PI * freq) / rate; // sinüs: üst sesler 2 kHz sınırını aşıp cızırdar
     const length = beats * beat * rate;
     for (let i = 0; i < length && start + i < pcm.length; i++) {
       const fade = Math.exp((-3 * i) / length);
-      pcm[Math.floor(start + i)] = (11000 * Math.sin(phase * i) + 3000 * Math.sin(2 * phase * i)) * fade;
+      pcm[Math.floor(start + i)] = 14000 * Math.sin(phase * i) * fade;
     }
     start += length;
   }
@@ -77,13 +98,13 @@ export class RobotAudio {
 
   constructor({ ble, onError = () => {}, speech = fetchSpeech }) { Object.assign(this, { ble, onError, speech }); }
 
-  play(name, format) { return this.#add(() => renderNotes(SONGS[name], format.rate), format); }
-  effect(name, format) { return this.#add(() => renderNotes(EFFECTS[name], format.rate), format); }
-  say(text, format) {
+  play(name) { return this.#add(() => renderNotes(SONGS[name], ROBOT_RATE)); }
+  effect(name) { return this.#add(() => renderNotes(EFFECTS[name], ROBOT_RATE)); }
+  say(text) {
     const { signal } = this.#ac;
-    const pcm = this.speech(text, format.rate, signal);
+    const pcm = this.speech(text, SPEECH_RATE, signal);
     pcm.catch(() => {}); // hata sıra gelince bildirilir
-    return this.#add(async () => (format.clear ? clarify(await pcm, format.rate) : pcm), format);
+    return this.#add(async () => clarify(await pcm, SPEECH_RATE));
   }
 
   stop() {
@@ -91,13 +112,13 @@ export class RobotAudio {
     this.#ac = new AbortController();
   }
 
-  #add(getPcm, format) {
+  #add(getPcm) {
     const { signal } = this.#ac;
     this.#queue = this.#queue.then(async () => {
       if (signal.aborted) return;
       try {
         const pcm = await getPcm();
-        if (!signal.aborted) await this.ble.playAudio(encodeAdpcm(pcm, format.lowFirst), format.rate, signal);
+        if (!signal.aborted) await this.ble.playAudio(encodeAdpcm(pcm, LOW_FIRST), ROBOT_RATE, signal);
       } catch (error) { if (!signal.aborted) this.onError(error); }
     });
     return this.#queue;

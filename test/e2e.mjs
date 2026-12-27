@@ -95,15 +95,24 @@ await runCheck('müzik çalar ve "dur" 300 ms içinde her şeyi keser', offlineU
   return `${ms.toFixed(1)} ms`;
 });
 
-check('biçim seçilince cevap robotun hoparlörüne gider, "dur" keser (sahte robot, gerçek Mac sesi)', offlineUrl, async (page) => {
+check('cevap robotun hoparlörüne gider, "dur" keser, bilgisayar seçilebilir (sahte robot, gerçek Mac sesi)', offlineUrl, async (page) => {
   await page.click('#connect');
   await page.waitForFunction(() => document.getElementById('driver-status').textContent.includes('Sahte'));
+  await page.click('#lab-open');
+  await page.check('[name=audio][value=computer]');
+  await page.click('#lab-close');
   await say(page, 'ışıkları yak');
   await idle(page);
-  assert.equal(await page.evaluate(() => window.audio), 0, 'biçim seçilmeden robota ses gitmez');
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.audio), 0, 'bilgisayar seçiliyken robota ses gitmez');
   await page.click('#lab-open');
-  await page.check('[name=audio][value="1"]');
-  await page.locator('#audio-formats').scrollIntoViewIfNeeded();
+  await page.check('[name=audio][value=mixed]');
+  await page.click('#lab-close');
+  await say(page, 'gözlerini kapat');
+  await idle(page);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.audio), 0, 'karma kipte konuşma robota gitmez');
+  await page.click('#lab-open');
   await page.screenshot({ path: `${OUT}ses.png` });
   await page.click('#lab-close');
   await say(page, 'müzik çal');
@@ -113,6 +122,12 @@ check('biçim seçilince cevap robotun hoparlörüne gider, "dur" keser (sahte r
   const n = await page.evaluate(() => window.audio);
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => window.audio), n, 'durdurduktan sonra paket gitmez');
+
+  await page.click('#lab-open');
+  await page.check('[name=audio][value=robot]');
+  await page.click('#lab-close');
+  await say(page, 'gözlerini kapat');
+  await page.waitForFunction((before) => window.audio > before + 20, n);
 }, { init: fakeBluetooth });
 
 check('yeni şarkı eskisini keser', offlineUrl, async (page) => {
@@ -153,6 +168,7 @@ check('Bluetooth: bağlanınca sohbet doğrudan robota gider; kapatılan komut g
   const writes = () => page.evaluate(() => window.writes);
   await say(page, 'ışıkları yak');
   await page.waitForFunction(() => document.getElementById('messages').textContent.includes('Robot bağlı değil'));
+  await page.uncheck('#speak');
   await page.click('#connect');
   await page.waitForFunction(() => document.getElementById('driver-status').textContent.includes('Sahte'));
   await page.evaluate(() => { window.writes.length = 0; });

@@ -9,6 +9,7 @@ export const AUDIO_CHARACTERISTIC = 'ab210776-333a-666b-2018-bdc2924135a3';
 // Ses LED kanalından açılıp kapanır.
 export const AUDIO_START = 0x14;
 export const AUDIO_END = 0x10;
+const ROBOT_BUFFER_MS = 600; // robot çalmaya yaklaşık 0,5 sn geriden başlar
 export const LED_FRAME_MS = 350;
 export const MOTOR_CHARACTERISTIC = 'ab210776-333a-666b-2018-bdc2924135c1';
 // 0xFEBA bilerek yok: bkz. SECURITY.md
@@ -29,8 +30,6 @@ export class BleDriver {
   target = null;
   ledTarget = null;
   audioTarget = null;
-  /** Deneysel: ses çalarken LED karelerini ses bitleriyle birleştirip gönder. */
-  ledsDuringAudio = false;
   #streaming = false;
   #ledFrame = Uint8Array.of(0);
   #ledTimer = null;
@@ -122,11 +121,10 @@ export class BleDriver {
     }
   }
 
-  /** Ses sürerken LED baytı ses kipini bozabilir; kare saklanır ve ses bitince uygulanır. */
+  /** Ses kipi de LED kanalından açıldığı için ses sürerken LED bitleri ses bitleriyle birlikte yazılır. */
   async #showLed(frame, options) {
     this.#ledFrame = frame;
-    if (!this.#streaming) return this.#write(this.ledTarget, frame, options);
-    if (this.ledsDuringAudio) return this.#write(this.ledTarget, Uint8Array.of(AUDIO_START | frame[0]), options);
+    return this.#write(this.ledTarget, this.#streaming ? Uint8Array.of(AUDIO_START | frame[0]) : frame, options);
   }
 
   get canPlayAudio() { return this.connected && this.ledTarget !== null && this.audioTarget !== null; }
@@ -143,7 +141,7 @@ export class BleDriver {
     const minGap = interval * 0.6;
     this.#streaming = true;
     try {
-      await this.#write(this.ledTarget, Uint8Array.of(AUDIO_START));
+      await this.#write(this.ledTarget, Uint8Array.of(AUDIO_START | this.#ledFrame[0]));
       await sleep(100, signal);
       let planned = performance.now();
       let due = planned;
@@ -156,7 +154,7 @@ export class BleDriver {
         planned += interval;
         due = Math.max(planned, performance.now() + minGap);
       }
-      if (!signal?.aborted) await sleep(150, signal);
+      if (!signal?.aborted) await sleep(ROBOT_BUFFER_MS, signal);
     } finally {
       this.#streaming = false;
       if (this.connected) {

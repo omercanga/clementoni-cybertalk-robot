@@ -246,10 +246,11 @@ async function audioRobot() {
   return { ble, log };
 }
 
-test('robot sesi: 0x14, 20 baytlık paketler, 0x10; ışık sesten sonra geri gelir', async () => {
+test('robot sesi: 0x14, 20 baytlık paketler, 0x10; ışık sesle birlikte yanar', async () => {
   const { ble, log } = await audioRobot();
   const start = performance.now();
   const done = ble.playAudio(new Uint8Array(1010).fill(7), 8000);
+  await new Promise((r) => setTimeout(r, 150));
   await ble.send('led_on');
   await done;
   const audio = log.filter(([n]) => n === 'ses');
@@ -257,15 +258,14 @@ test('robot sesi: 0x14, 20 baytlık paketler, 0x10; ışık sesten sonra geri ge
   assert.ok(audio.every((p) => p.length === 21));
   assert.deepEqual(log[0], ['led', 0x14]);
   assert.deepEqual(log.slice(-2), [['led', 0x10], ['led', 3]]);
-  assert.equal(log.filter(([n]) => n === 'led').length, 3, 'ses sürerken LED yazılmaz');
+  assert.deepEqual(log.filter(([n]) => n === 'led').map((p) => p[1]), [0x14, 0x17, 0x10, 3], 'LED bitleri ses kipini bozmaz');
   assert.ok(performance.now() - start > 240, 'gerçek zamanlı gönderilir');
 });
 
 test('robot sesi: durdurunca kuyruk boşalır, motor dur komutu beklemez', async () => {
   const { ble, log } = await audioRobot();
   const audio = new RobotAudio({ ble, speech: async () => new Int16Array(80000) });
-  const format = { rate: 8000, lowFirst: true };
-  const all = Promise.all([audio.say('uzun', format), audio.play('nese', format)]);
+  const all = Promise.all([audio.say('uzun'), audio.play('nese')]);
   await new Promise((r) => setTimeout(r, 200));
   const t = performance.now();
   audio.stop();
@@ -292,12 +292,22 @@ test('robot sesi: zamanlayıcı takılsa da paketler yığılmaz', async () => {
   assert.ok(Math.min(...gaps) > 4.5, `en kısa aralık ${Math.min(...gaps).toFixed(1)} ms`);
 });
 
-test('netleştirme tizleri artırır, sınırı aşmaz', () => {
-  const pcm = Int16Array.from({ length: 4000 }, (_, i) => 15000 * Math.sin((2 * Math.PI * 150 * i) / 4000) + 1500 * Math.sin((2 * Math.PI * 1500 * i) / 4000));
-  const power = (x, f) => Math.hypot(...[Math.sin, Math.cos].map((fn) => x.reduce((s, v, i) => s + v * fn((2 * Math.PI * f * i) / 4000), 0)));
-  const out = clarify(pcm, 4000);
-  assert.ok(power(out, 1500) / power(out, 150) > 5 * (power(pcm, 1500) / power(pcm, 150)));
-  assert.ok(out.every((v) => Math.abs(v) <= 18000));
+const power = (x, f, rate) => Math.hypot(...[Math.sin, Math.cos].map((fn) => x.reduce((sum, v, i) => sum + v * fn((2 * Math.PI * f * i) / rate), 0)));
+
+test('netleştirme hoparlörün çınladığı 850 Hz\'i bastırır, sınırı aşmaz', () => {
+  const tone = (f) => clarify(Int16Array.from({ length: 4000 }, (_, i) => 6000 * (Math.sin((2 * Math.PI * f * i) / 4000) + Math.sin((2 * Math.PI * 1500 * i) / 4000))), 4000);
+  const relative = (f) => { const out = tone(f); return 20 * Math.log10(power(out, f, 4000) / power(out, 1500, 4000)); };
+  assert.ok(relative(850) < -8, `850 Hz ${relative(850).toFixed(1)} dB`);
+  assert.ok(relative(500) > 8, `500 Hz ${relative(500).toFixed(1)} dB`);
+  assert.ok(relative(150) < -30);
+  assert.ok(tone(850).every((v) => Math.abs(v) <= 26000));
+});
+
+test('notalar robotun çalabildiği aralığa taşınır', () => {
+  const a4 = renderNotes({ bpm: 60, notes: [[69, 1]] }, 3910);
+  assert.ok(power(a4, 1760, 3910) > 20 * power(a4, 440, 3910));
+  const laser = renderNotes({ bpm: 60, notes: [[96, 1]] }, 3910);
+  assert.ok(power(laser, 1046.5, 3910) > 20 * power(laser, 1817, 3910));
 });
 
 test('Mac Türkçe sesi WAV üretir', { skip: !canSpeak }, async () => {
