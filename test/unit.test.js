@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS, validatePlan } from '../public/js/actions.js';
-import { BleDriver, DEFAULT_CHARACTERISTIC, KNOWN_SERVICES } from '../public/js/ble.js';
+import { BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
 import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
 import { Runner } from '../public/js/runner.js';
@@ -100,8 +100,11 @@ test('profil: hiçbir komut doğrulanmış başlamaz, bayt değişince doğrulam
   assert.equal(new Profile(storage).isVerified('stop'), true);
   p.setHex('stop', '5801');
   assert.equal(p.isVerified('stop'), false);
-  p.setVerified('led_on', true);
-  assert.equal(p.isVerified('led_on'), false, 'boş bayt doğrulanamaz');
+  for (const [id, hex] of [['led_on', ''], ['stop', '00/01']]) {
+    p.setHex(id, hex);
+    p.setVerified(id, true);
+    assert.equal(p.isVerified(id), false, `${id} "${hex}" doğrulanamaz`);
+  }
 });
 
 test('hex ayrıştırma', () => {
@@ -111,19 +114,35 @@ test('hex ayrıştırma', () => {
 
 test('BLE: yalnız doğrulanmış baytlar yazılır, FEBA istenmez', async () => {
   const writes = []; let options;
-  const ch = { uuid: DEFAULT_CHARACTERISTIC, properties: { writeWithoutResponse: true }, writeValueWithoutResponse: async (b) => { writes.push([...b]); } };
+  const leds = [];
+  const fake = (uuid, log) => ({ uuid, properties: { writeWithoutResponse: true }, writeValueWithoutResponse: async (b) => { log.push([...b]); } });
+  const chars = [fake(LED_CHARACTERISTIC, leds), fake(MOTOR_CHARACTERISTIC, writes)];
   const gatt = { connected: false, disconnect() { this.connected = false; },
-    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 's', getCharacteristics: async () => [ch] }] }; } };
+    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 's', getCharacteristics: async () => chars }] }; } };
   const profile = new Profile(null);
   const ble = new BleDriver({ profile, bluetooth: { requestDevice: async (o) => { options = o; return { name: 'CT', gatt, addEventListener() {} }; } } });
   await ble.connect();
+  assert.deepEqual(options.filters, [{ namePrefix: 'XAuRobot' }]);
   assert.equal(ble.supports('forward1'), false);
   await assert.rejects(ble.send('forward1'), /Doğrulanmamış/);
   profile.setVerified('forward1', true);
   await ble.send('forward1');
-  assert.deepEqual(writes, [[0x58, 1, 0, 0, 0, 0]]);
+  assert.deepEqual(writes, [[1, 0x80, 0, 1, 0x80, 0]]);
+  profile.setVerified('led_alternate', true);
+  profile.setVerified('led_off', true);
+  await ble.send('led_alternate');
+  await new Promise((r) => setTimeout(r, LED_FRAME_MS * 2.5));
+  assert.deepEqual(leds, [[1], [2], [1]], 'kareler LED kanalında döner');
+  await ble.send('led_off');
+  await new Promise((r) => setTimeout(r, LED_FRAME_MS * 1.5));
+  assert.deepEqual(leds.at(-1), [0]);
+  assert.equal(leds.length, 4, 'kapatınca döngü biter');
+  assert.equal(writes.length, 1, 'LED baytı motor kanalına gitmez');
   assert.ok(!options.optionalServices.some((u) => u.includes('feba')));
-  assert.ok(KNOWN_SERVICES.length > 0);
+  assert.ok(KNOWN_SERVICES.includes('ab210776-333a-666b-2018-bdc2924135c0'));
+  await ble.connect([], { showAll: true });
+  assert.equal(options.acceptAllDevices, true);
+  assert.equal(options.filters, undefined);
 });
 
 test('Gemini: istek biçimi, plan temizliği ve hata', async () => {

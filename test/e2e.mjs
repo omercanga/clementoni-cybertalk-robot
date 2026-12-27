@@ -104,12 +104,12 @@ check('Gemini hata verince görünür uyarı ve yerel komut', geminiUrl, async (
 
 const fakeBluetooth = () => {
   window.writes = [];
-  const ch = { uuid: '0000fff5-0000-1000-8000-00805f9b34fb', properties: { writeWithoutResponse: true },
+  const ch = { uuid: 'ab210776-333a-666b-2018-bdc2924135c1', properties: { writeWithoutResponse: true },
     writeValueWithoutResponse: async (b) => { window.writes.push(Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); } };
   const device = new EventTarget();
-  device.name = 'Sahte Cyber Talk';
+  device.name = 'XAuRobot (Sahte)';
   device.gatt = { connected: false,
-    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: '0000fff3-0000-1000-8000-00805f9b34fb', getCharacteristics: async () => [ch] }] }; },
+    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 'ab210776-333a-666b-2018-bdc2924135c0', getCharacteristics: async () => [ch] }] }; },
     disconnect() { this.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); } };
   window.device = device;
   Object.defineProperty(Navigator.prototype, 'bluetooth', { configurable: true, get: () => ({ requestDevice: async () => device }) });
@@ -131,7 +131,7 @@ check('Bluetooth: doğrulanmadan hareket yok, doğrulanınca doğru bayt ve dur 
   await page.evaluate(() => { window.writes.length = 0; });
 
   await say(page, '1 saniye ileri git');
-  await page.waitForFunction(() => window.writes.includes('580100000000') && window.writes.at(-1) === '580000000000');
+  await page.waitForFunction(() => window.writes.includes('018000018000') && window.writes.at(-1) === '000000000000');
 
   await page.evaluate(() => window.device.gatt.disconnect());
   await page.waitForFunction(() => document.getElementById('driver-status').textContent === 'Simülatör');

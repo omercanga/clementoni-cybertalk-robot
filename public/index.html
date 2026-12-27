@@ -66,10 +66,11 @@
     <button id="lab-close" type="button" class="quiet">Kapat</button>
   </div>
   <p>Robotu yere koy ve bağlan. Komutu dene; robot doğru hareketi yaptıysa <b>Çalıştı</b> kutusunu işaretle. Asistan yalnızca işaretli komutları kullanır. Önce <b>Dur</b> komutunu bul: o olmadan asistan robotu hareket ettirmez.</p>
-  <p class="note">Hazır gelen baytlar başka bir modelden (Evolution) alınan adaylardır, Cyber Talk'ta çalışmayabilir.</p>
+  <p class="note">Hazır baytlar aynı Bluetooth kanallarını kullanan RoboMaker START robotundan alındı. Hareket denemeleri 0,8 saniye sonra kendiliğinden durur.</p>
   <div class="lab-settings">
-    <label>Yazma kanalı <select id="target"><option value="">Önce bağlan</option></select></label>
+    <label>Hareket kanalı <select id="target"><option value="">Önce bağlan</option></select></label>
     <label>Ek servis UUID <input id="extra-service" type="text" spellcheck="false" placeholder="bağlanmadan önce gir"></label>
+    <label class="check"><input id="show-all" type="checkbox"> Bağlanırken tüm cihazları listele</label>
     <label>Tam tur süresi (sn) <input id="turn-seconds" type="number" min="0.5" max="10" step="0.1"></label>
   </div>
   <table>

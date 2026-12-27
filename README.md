@@ -14,7 +14,7 @@ Node 22+ ve Google Chrome gerekir.
 `cp .env.example .env`, ardından `.env` içine `GEMINI_API_KEY` yaz ve `npm start`'ı yeniden başlat. Anahtar yoksa temel komutlar yine çalışır.
 
 ## Gerçek robot
-Robotun komut baytları henüz bilinmiyor. [docs/PROTOCOL.md](docs/PROTOCOL.md) adımlarını izle.
+Robot Bluetooth listesinde `XAuRobot` adıyla görünür. İlk bağlantıda komutları doğrulamak için [docs/PROTOCOL.md](docs/PROTOCOL.md) adımlarını izle.
 
 ## Belgeler
 [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md) · [SECURITY.md](SECURITY.md) · [CLAUDE.md](CLAUDE.md)

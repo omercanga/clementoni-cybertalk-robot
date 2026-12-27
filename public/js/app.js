@@ -163,7 +163,7 @@ $('connect').addEventListener('click', async () => {
   $('connect').disabled = true;
   try {
     await stopAll();
-    await ble.connect(extra ? [extra] : []);
+    await ble.connect(extra ? [extra] : [], { showAll: $('show-all').checked });
     runner.driver = ble;
     renderConnection();
     notice(ble.supports('stop')
@@ -189,13 +189,13 @@ function logBle(line) {
 }
 
 async function tryCommand(id) {
-  const bytes = profile.bytes(id);
-  if (!bytes) return logBle('Geçersiz hex. Örnek: 580100000000');
   try {
-    await ble.sendRaw(bytes);
-    if (/[12]$/.test(id) && profile.bytes('stop')) {
+    const motion = /[12]$/.test(id);
+    if (motion && !profile.frames('stop')) throw new Error('önce geçerli bir Dur komutu gir');
+    await ble.transmit(id);
+    if (motion) {
       await sleep(800);
-      await ble.sendRaw(profile.bytes('stop'));
+      await ble.transmit('stop');
     }
   } catch (error) { logBle(`Gönderilemedi: ${error.message}`); }
 }

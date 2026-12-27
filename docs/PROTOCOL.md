@@ -1,31 +1,27 @@
 # Bluetooth protokolü
 
-## Bildiklerimiz
-| Bilgi | Kaynak | Cyber Talk'ta doğrulandı mı? |
-|---|---|---|
-| BLE 4.1 kullanır | Cyber Talk kılavuzu | Üretici bilgisi |
-| Hareketin 2 hızı var; süre saniye ya da sonsuz | Cyber Talk kılavuzu | Üretici bilgisi |
-| LED: yanık, birlikte yanıp sönen, dönüşümlü | Cyber Talk kılavuzu | Üretici bilgisi |
-| Servis `FFF3`, yazma kanalı `FFF5` | Cyber Robot ve Evolution projeleri | **Hayır** |
-| 6 baytlık `58 …` komutları | [Giwi/iRobot](https://github.com/Giwi/iRobot) (Evolution) | **Hayır** |
-| 7 baytlık ASCII komutlar, ör. ileri `31 32 44 30 53 2d 31` ("12D0S-1") | [CyberRobotBrain](https://github.com/prof18/CyberRobotBrain) (Cyber Robot) | **Hayır** |
-| Dur `58 00 00 00 00 00` | Tahmin | **Hayır** |
+Bluetooth adı: **`XAuRobot`** (üretici kodu `0x2019`). UUID'lerin ortak öneki: `ab210776-333a-666b-2018-bdc2924135`.
 
-## Robotla deneme sırası
-Robot aynı anda tek cihaza bağlanır: telefondaki Clementoni uygulamasını kapat. Robotu yere koy, bir elin POWER düğmesinde olsun.
+Kanallar bizim robottan okundu (27 Aralık 2026). Anlamları, aynı UUID'leri kullanan RoboMaker START (`XStRobot`) için yazılmış [lego-robot-controller](https://github.com/sergeyzenchenko/lego-robot-controller) notlarından alındı.
 
-1. Uygulamada **Robota bağlan**, listeden robotu seç. **Laboratuvar** altındaki Bluetooth kaydında servisler görünür.
-2. `FFF5` kanalı otomatik seçildiyse önce **Dur**'u, sonra **İleri, hız 1**'i dene.
-3. Tepki yoksa ASCII adayını dene: İleri alanına `31324430532d31` yaz.
-4. Çalışan komutu işaretle. "Dur"u ancak **hareket halindeki** robotu durdurduğunu gördüysen işaretle.
+| Kanal | Anlam | Biçim | Bizim robotta durum |
+|---|---|---|---|
+| `c1` | Motorlar | `[sol yön, hız, 00, sağ yön, hız, 00]`; yön 00 fren, 01 ileri, 02 geri | Kanal var, **hareket denenmedi** |
+| `c2` | LED | 1 bayt: 01 sol, 02 sağ, 03 ikisi, 00 kapalı | Yazma kabul edildi, değerler geri okundu; **ışık gözle onaylanmadı** |
+| `b1` | Düğme | bildirim | Denenmedi |
+| `b2` | START'ta sensör akışı | bildirim | Yaklaşık 10 saniyede hiç bildirim gelmedi |
+| `a3` | Robota ses (ADPCM, 20 bayt) | yazma | Kanal var, denenmedi |
+| `a4` | START'ta sensör ayarı | yazma | Bu robotta yok |
+| `08000000-0001-11e1-ac36-0002a5d5c51b`, `40000000-…` | Robotun mikrofonu olabilir (varsayım) | bildirim | Denenmedi |
+
+Notlar:
+- START notlarına göre motorda ara hız yok (04–FF hepsi tam hız). Cyber Talk kılavuzu 2 hız diyor; hız 2 için `FF` yalnızca adaydır.
+- Yanıp sönmeyi uygulama yapar: `03/00` gibi kareler 350 ms arayla gönderilir.
+- Robot bağlıyken yayın yapmaz, yani listede görünmez. Aynı anda tek yerden bağlan.
+
+## Doğrulama sırası
+1. Robotu yere koy. Telefondaki Clementoni uygulamasını kapat.
+2. **Robota bağlan** → `XAuRobot`. Listede yoksa robotu kapatıp aç.
+3. **Laboratuvar**'da **LED yanık**'ı, sonra **İleri, hız 1**'i dene. Hareket denemesi 0,8 saniye sonra kendiliğinden "Dur" gönderir; robot gerçekten durduysa **Dur**'u da işaretle. Durmazsa POWER ile kapat.
+4. Kalan komutları dene ve çalışanları işaretle. Sol/sağ tersse iki satırın baytlarını değiştir.
 5. **Tam tur süresi**ni, robot bir turu tamamlayana kadar ayarla.
-
-"Tanınan bir servis bulunamadı" hatası gelirse: Chrome'da `chrome://bluetooth-internals/#devices` sayfasını aç, robotu incele, servis UUID'sini **Ek servis UUID** alanına yaz ve yeniden bağlan.
-
-## Adaylar çalışmazsa: resmi uygulamayı dinlemek
-1. Android telefonda Geliştirici seçenekleri → **Bluetooth HCI izleme günlüğü**'nü aç, Bluetooth'u kapatıp aç.
-2. Resmi Cyber Talk uygulamasıyla bağlan. Aralarda 5 saniye bekleyerek ve saatini not ederek gönder: ileri hız 1, dur, ileri hız 2, dur, geri, sol, sağ, üç LED efekti.
-3. Geliştirici seçeneklerinden hata raporu al; `btsnoop_hci.log` dosyasını Wireshark'ta `btatt.opcode == 0x52 || btatt.opcode == 0x12` ile süz.
-4. Yazma kanalını ve baytları Laboratuvar'a gir, dene, işaretle; bu dosyadaki tabloyu güncelle.
-
-Günlük, telefondaki diğer Bluetooth trafiğini de içerir; depoya ekleme.
