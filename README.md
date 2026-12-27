@@ -56,11 +56,17 @@ npm run eval     # seçili modeli 20 cümleyle sınar (kullanım hakkı harcar)
 ```
 `verify` sahte robot ve sahte model kullanır; her commit'ten önce otomatik çalışır. Yeni dil için `public/js/i18n.js` ve `public/js/offline.js` dosyalarına ekleme yapın; testler eksik metinleri yakalar.
 
+### Yeni sürüm
+1. `CHANGELOG.md` içine yeni sürümün başlığını ve değişiklikleri yazıp commit'leyin.
+2. `npm version minor` (özellik) ya da `npm version patch` (düzeltme) çalıştırın. Komut `package.json`, arayüz ve APK sürümünü birlikte değiştirir, commit ve `v0.x.y` etiketi oluşturur.
+3. `git push --follow-tags`
+
 | Belge | İçerik |
 |---|---|
 | [PRODUCT.md](PRODUCT.md) | Kapsam ve ölçülebilir hedefler |
 | [DESIGN.md](DESIGN.md) | Mimari kurallar ve kararların nedeni |
 | [SECURITY.md](SECURITY.md) | Güven sınırları ve kabul edilen riskler |
+| [CHANGELOG.md](CHANGELOG.md) | Sürümler ve değişiklikler |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Robotun Bluetooth komutları |
 
 Bu bağımsız bir hobi projesidir; Clementoni ile bir bağlantısı yoktur.

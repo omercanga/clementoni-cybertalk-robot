@@ -205,6 +205,7 @@ check('Bluetooth: bağlanınca sohbet doğrudan robota gider; kapatılan komut g
 check('dil ve ses seçimi: İngilizce çalışır, yenileyince kalır', offlineUrl, async (page) => {
   await page.click('#settings-open');
   await page.selectOption('#language', 'en');
+  assert.match(await page.textContent('#version'), /^Version \d+\.\d+\.\d+$/);
   assert.ok(!(await page.locator('#voice option').allTextContents()).some((x) => x.includes('Piper')), 'Türkçe ses İngilizcede sunulmaz');
   await page.screenshot({ path: `${OUT}ayarlar.png` });
   await page.reload();

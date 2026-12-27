@@ -7,14 +7,17 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Tek kaynak package.json: 0.2.0 → versionCode 200
+def surum = new groovy.json.JsonSlurper().parse(file('../../package.json')).version.tokenize('.')*.toInteger()
+
 android {
     namespace = "dev.cybertalk.asistan"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "dev.cybertalk.asistan"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode surum[0] * 10000 + surum[1] * 100 + surum[2]
+        versionName surum.join('.')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

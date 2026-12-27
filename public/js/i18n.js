@@ -1,7 +1,7 @@
 // Arayüz metinleri. Yeni dil eklemek için buraya bir sözlük, offline.js içine bir kalıp seti ekle.
 const tr = {
   'app.tagline': 'Konuş, robotun yapsın',
-  'settings.title': 'Ayarlar', 'settings.close': 'Kapat',
+  'settings.title': 'Ayarlar', 'settings.close': 'Kapat', 'settings.version': 'Sürüm {version}',
   'connect': 'Robota bağlan', 'connecting': 'Bağlanıyor', 'disconnect': 'Bağlantıyı kes',
   'driver.sim': 'Simülatör (robot bağlı değil)', 'driver.real': 'Robot: {name}',
   'stop': 'Dur', 'mic': 'Konuş', 'mic.stop': 'Dinlemeyi bitir', 'send': 'Gönder', 'input': 'Robota yaz', 'placeholder': 'Robota bir şey söyle',
@@ -45,7 +45,7 @@ const tr = {
 };
 const en = {
   'app.tagline': 'You talk, your robot does it',
-  'settings.title': 'Settings', 'settings.close': 'Close',
+  'settings.title': 'Settings', 'settings.close': 'Close', 'settings.version': 'Version {version}',
   'connect': 'Connect robot', 'connecting': 'Connecting', 'disconnect': 'Disconnect',
   'driver.sim': 'Simulator (robot not connected)', 'driver.real': 'Robot: {name}',
   'stop': 'Stop', 'mic': 'Talk', 'mic.stop': 'Finish listening', 'send': 'Send', 'input': 'Write to the robot', 'placeholder': 'Say something to the robot',

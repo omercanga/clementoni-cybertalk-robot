@@ -120,6 +120,7 @@ details { border-top: 1px solid var(--line); margin-top: 16px; } summary { paddi
 table { width: 100%; border-collapse: collapse; margin: 12px 0; }
 th { text-align: left; font-size: .85rem; color: var(--muted); } th, td { padding: 5px 4px; border-bottom: 1px solid var(--line); }
 td input[type=text] { width: 100%; padding: 0 8px !important; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; }
+#version { margin-top: 16px; text-align: center; }
 h3 { margin-top: 18px; font-size: 1rem; }
 #ble-log { max-height: 180px; overflow: auto; padding: 12px; border-radius: 14px; background: var(--visor); color: #d6e6f7; font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 

@@ -13,6 +13,10 @@ Clementoni Cyber Talk robotunu sesle/yazıyla yöneten web uygulaması. Arayüz 
 
 "Bitti" derken çalıştırılan komutu, çıktısını ve gerekiyorsa `evidence/latest/` ekran görüntüsünü göster.
 
+## Git ve sürüm
+- Commit mesajlarına "Co-Authored-By" ya da benzeri yapay zekâ etiketi ekleme.
+- Kullanıcının fark edeceği her değişikliği `CHANGELOG.md` içinde "Yayımlanmadı" altına yaz. Sürüm adımları README.md içinde.
+
 ## Kanıtın sınırı
 `verify` simülatör, sahte Bluetooth ve sahte model kullanır. Gerçek robot ya da gerçek model hakkında kanıt değildir; bunları ayrıca söyle.
 

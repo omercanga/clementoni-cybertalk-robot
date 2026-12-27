@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { decodeAdpcm, encodeAdpcm } from '../public/js/adpcm.js';
 import { LIMITS, MOODS, validatePlan } from '../public/js/actions.js';
@@ -11,6 +12,7 @@ import { Profile, parseHex } from '../public/js/profile.js';
 import { RobotAudio, clarify, renderNotes, wavToPcm } from '../public/js/robot-audio.js';
 import { Runner } from '../public/js/runner.js';
 import { SimulatorDriver } from '../public/js/simulator.js';
+import { VERSION } from '../public/js/version.js';
 import { availableVoices, synthesize } from '../server/tts.js';
 import { createClaude } from '../server/claude.js';
 import { createGemini } from '../public/js/gemini.js';
@@ -215,6 +217,12 @@ test('Claude: araçsız çalışır, metin argümana girmez, plan temizlenir', a
   assert.deepEqual(JSON.parse(call.input.slice(call.input.indexOf('{'))), { history: [{ from: 'user', text: 'selam' }, { from: 'robot', text: 'Merhaba' }], message: '--dans $(x)' });
   await assert.rejects(createClaude({ run: run('bozuk') })({ text: 'x', history: [] }), /geçerli bir plan/);
   await assert.rejects(createClaude({ run: run('{"is_error":true}') })({ text: 'x', history: [] }), /geçerli bir plan/);
+});
+
+test('sürüm: arayüz package.json ile aynı, CHANGELOG içinde kaydı var', () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  assert.equal(VERSION, JSON.parse(read('package.json')).version);
+  assert.ok(read('CHANGELOG.md').includes(`## ${VERSION} (`), `CHANGELOG.md içinde ${VERSION} yok`);
 });
 
 test('beyin seçimi: hepsi listelenir, BRAIN varsayılanı seçer', () => {

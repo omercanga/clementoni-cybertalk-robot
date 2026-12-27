@@ -11,6 +11,7 @@ import { DEFAULT_TURN_SECONDS, Runner, sleep } from './runner.js';
 import { startView } from './sim-view.js';
 import { SimulatorDriver } from './simulator.js';
 import { browserVoices, canListen, listen } from './speech.js';
+import { VERSION } from './version.js';
 import { DeviceVoice } from './voice.js';
 
 const $ = (id) => document.getElementById(id);
@@ -353,6 +354,7 @@ function applyLanguage() {
   for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
   for (const node of document.querySelectorAll('[data-i18n-label]')) node.ariaLabel = t(node.dataset.i18nLabel);
   for (const node of document.querySelectorAll('[data-i18n-placeholder]')) node.placeholder = t(node.dataset.i18nPlaceholder);
+  $('version').textContent = t('settings.version', { version: VERSION });
   if (!$('ble-log').dataset.used) $('ble-log').textContent = t('lab.empty');
   if ($('messages').children.length <= 1) {
     $('messages').replaceChildren();
