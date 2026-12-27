@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { LIMITS, validatePlan } from '../public/js/actions.js';
+import { BleDriver, DEFAULT_CHARACTERISTIC, KNOWN_SERVICES } from '../public/js/ble.js';
+import { isStop, offlinePlan } from '../public/js/offline.js';
+import { Profile, parseHex } from '../public/js/profile.js';
+import { Runner } from '../public/js/runner.js';
+import { SimulatorDriver } from '../public/js/simulator.js';
+import { createGemini } from '../server/gemini.js';
+import { createApp } from '../server/server.js';
+
+const silent = () => ({ play: async () => {}, effect: async () => {}, stop() {} });
+const instant = async () => {};
+
+test('plan: bilinmeyen eylem reddedilir, süreler sınırlanır', () => {
+  const p = validatePlan({ reply: 'x', actions: [
+    { type: 'raw', hex: 'ff' }, { type: 'move', direction: 'up' },
+    { type: 'move', direction: 'forward', seconds: 9999, speed: 7 },
+    { type: 'spin', turns: NaN }, null,
+  ] });
+  assert.equal(p.rejected, 3);
+  assert.deepEqual(p.actions, [
+    { type: 'move', direction: 'forward', speed: 1, seconds: LIMITS.moveSeconds },
+    { type: 'spin', direction: 'right', turns: 1 },
+  ]);
+  assert.equal(validatePlan({ actions: Array(50).fill({ type: 'dance' }) }).actions.length, LIMITS.actions);
+  assert.deepEqual(validatePlan(null), { reply: '', actions: [], rejected: 0 });
+});
+
+test('çevrimdışı Türkçe komutlar', () => {
+  const cases = [
+    ['Etrafında dön', [{ type: 'spin', direction: 'right', turns: 1 }]],
+    ['etrafında iki tur dön', [{ type: 'spin', direction: 'right', turns: 2 }]],
+    ['Etrafında dön ve ışıkları yak', [{ type: 'spin', direction: 'right', turns: 1 }, { type: 'led', effect: 'on' }]],
+    ['IŞIKLARI SÖNDÜR', [{ type: 'led', effect: 'off' }]],
+    ['gözlerin yanıp sönsün', [{ type: 'led', effect: 'blink' }]],
+    ['ledleri sırayla yak', [{ type: 'led', effect: 'alternate' }]],
+    ['3 saniye hızlı ileri git sonra sola dön', [{ type: 'move', direction: 'forward', speed: 2, seconds: 3 }, { type: 'spin', direction: 'left', turns: 0.25 }]],
+    ['1,5 saniye geri git', [{ type: 'move', direction: 'backward', speed: 1, seconds: 1.5 }]],
+    ['müzik çal', [{ type: 'music', song: 'nese' }]],
+    ['dans et', [{ type: 'dance' }]],
+    ['bugün hava nasıl', []],
+  ];
+  for (const [text, expected] of cases) assert.deepEqual(offlinePlan(text).actions, expected, text);
+});
+
+test('dur algısı', () => {
+  for (const t of ['dur', 'Dur!', 'müziği durdur', 'DUR artık']) assert.equal(isStop(t), true, t);
+  for (const t of ['durma', 'ileri git sonra dur', 'durum nedir', '']) assert.equal(isStop(t), false, t);
+});
+
+test('runner: her hareket dur ile biter', async () => {
+  const driver = new SimulatorDriver();
+  await new Runner({ driver, player: silent(), wait: instant }).run([
+    { type: 'move', direction: 'forward', speed: 2, seconds: 1 }, { type: 'dance' },
+  ]);
+  const moves = driver.sent.map((c, i) => [c, i]).filter(([c]) => /[12]$/.test(c));
+  assert.equal(moves.length, 7);
+  for (const [, i] of moves) assert.equal(driver.sent[i + 1], 'stop');
+});
+
+test('runner: durdurulunca kalan eylemler çalışmaz', async () => {
+  const driver = new SimulatorDriver();
+  const runner = new Runner({ driver, player: silent() });
+  const done = runner.run([{ type: 'move', direction: 'forward', speed: 1, seconds: 10 }, { type: 'led', effect: 'on' }]);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(driver.state.motion, 'forward');
+  await runner.stop();
+  await done;
+  assert.equal(driver.state.motion, null);
+  assert.ok(!driver.sent.includes('led_on'));
+});
+
+test('runner: aynı anda gelen planlardan yalnız sonuncusu çalışır', async () => {
+  const driver = new SimulatorDriver();
+  const runner = new Runner({ driver, player: silent(), wait: instant });
+  await Promise.all([
+    runner.run([{ type: 'led', effect: 'on' }]),
+    runner.run([{ type: 'led', effect: 'blink' }]),
+    runner.run([{ type: 'led', effect: 'alternate' }]),
+  ]);
+  assert.deepEqual(driver.sent.filter((c) => c.startsWith('led')), ['led_alternate']);
+});
+
+test('runner: dur komutu bilinmiyorsa hareket başlamaz', async () => {
+  const sent = []; const events = [];
+  const driver = { supports: (c) => c !== 'stop', send: async (c) => { sent.push(c); } };
+  await new Runner({ driver, player: silent(), wait: instant, onEvent: (e) => events.push(e.kind) })
+    .run([{ type: 'move', direction: 'forward', speed: 1, seconds: 1 }]);
+  assert.deepEqual(sent, []);
+  assert.ok(events.includes('skipped'));
+});
+
+test('profil: hiçbir komut doğrulanmış başlamaz, bayt değişince doğrulama düşer', () => {
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const p = new Profile(storage);
+  assert.ok(Object.keys(p.entries).every((id) => !p.isVerified(id)));
+  p.setVerified('stop', true);
+  assert.equal(new Profile(storage).isVerified('stop'), true);
+  p.setHex('stop', '5801');
+  assert.equal(p.isVerified('stop'), false);
+  p.setVerified('led_on', true);
+  assert.equal(p.isVerified('led_on'), false, 'boş bayt doğrulanamaz');
+});
+
+test('hex ayrıştırma', () => {
+  assert.deepEqual([...parseHex('0x58 01:ff')], [0x58, 1, 255]);
+  for (const bad of ['', '5', 'zz', '00'.repeat(21)]) assert.equal(parseHex(bad), null);
+});
+
+test('BLE: yalnız doğrulanmış baytlar yazılır, FEBA istenmez', async () => {
+  const writes = []; let options;
+  const ch = { uuid: DEFAULT_CHARACTERISTIC, properties: { writeWithoutResponse: true }, writeValueWithoutResponse: async (b) => { writes.push([...b]); } };
+  const gatt = { connected: false, disconnect() { this.connected = false; },
+    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 's', getCharacteristics: async () => [ch] }] }; } };
+  const profile = new Profile(null);
+  const ble = new BleDriver({ profile, bluetooth: { requestDevice: async (o) => { options = o; return { name: 'CT', gatt, addEventListener() {} }; } } });
+  await ble.connect();
+  assert.equal(ble.supports('forward1'), false);
+  await assert.rejects(ble.send('forward1'), /Doğrulanmamış/);
+  profile.setVerified('forward1', true);
+  await ble.send('forward1');
+  assert.deepEqual(writes, [[0x58, 1, 0, 0, 0, 0]]);
+  assert.ok(!options.optionalServices.some((u) => u.includes('feba')));
+  assert.ok(KNOWN_SERVICES.length > 0);
+});
+
+test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
+  let call;
+  const reply = (body, ok = true) => async (url, init) => { call = { url, init }; return { ok, status: ok ? 200 : 429, json: async () => body }; };
+  const good = { candidates: [{ content: { parts: [{ text: 'düşünce', thought: true }, { text: '{"reply":"Olur","actions":[{"type":"hack"},{"type":"dance"}]}' }] } }] };
+  const plan = await createGemini({ apiKey: 'gizli', model: 'm', fetch: reply(good) })({ text: 'dans', history: [] });
+  assert.deepEqual(plan, { reply: 'Olur', actions: [{ type: 'dance' }], rejected: 1 });
+  assert.ok(!call.url.includes('gizli'));
+  assert.equal(call.init.headers['x-goog-api-key'], 'gizli');
+  await assert.rejects(createGemini({ apiKey: 'gizli', fetch: reply({ error: { status: 'RESOURCE_EXHAUSTED' } }, false) })({ text: 'x', history: [] }),
+    (e) => e.message === 'Gemini 429 RESOURCE_EXHAUSTED');
+  await assert.rejects(createGemini({ apiKey: 'k', fetch: reply({}) })({ text: 'x', history: [] }), /geçerli bir plan/);
+});
+
+test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
+  const { request } = await import('node:http');
+  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), model: 'm' });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  t.after(() => app.close());
+  const { port } = app.address();
+  const origin = `http://127.0.0.1:${port}`;
+  const send = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject);
+    req.end(body);
+  });
+  const post = (headers, body) => send('/api/chat', { method: 'POST', headers, body });
+  assert.equal(await post({ origin }, '{"text":"selam"}'), 200);
+  assert.equal(await post({ origin: 'https://kotu.example' }, '{"text":"selam"}'), 403);
+  assert.equal(await post({}, '{"text":"selam"}'), 403);
+  assert.equal(await send('/', { headers: { host: 'kotu.example' } }), 403);
+  assert.equal(await post({ origin }, '{bozuk'), 400);
+  assert.equal(await post({ origin }, JSON.stringify({ text: 'x'.repeat(20000) })), 413);
+  assert.equal(await send('/..%2f.env.example'), 404);
+  assert.equal(await send('/%E0%A4%A'), 400);
+  assert.equal(await send('/'), 200);
+});

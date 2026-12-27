@@ -1,0 +1,24 @@
+# Ürün
+
+Oyuncak robotu konuşarak yönetmek: kullanıcı Türkçe bir cümle söyler, robot hareket eder, ışık yakar, müzik çalar ve asistan kısa bir cevap verir.
+
+## Kapsam dışı (şimdilik)
+- Telefon uygulaması: önce bilgisayardaki web sürümü istenen sonucu vermeli
+- Robotun mikrofonunu/hoparlörünü Bluetooth ses kanalı olarak kullanmak (ses bilgisayardan çıkar)
+- Kullanıcı hesabı, bulut kaydı, uzaktan erişim
+- Robotun aygıt yazılımını değiştirmek
+
+## Ölçülebilir hedefler
+| Hedef | Nasıl ölçülür |
+|---|---|
+| "Etrafında dön" bir tam tur döndürür (±25°) | e2e, simülatör |
+| "Dur" 300 ms içinde hareketi keser, modele sormaz | e2e |
+| Her hareket "dur" komutuyla biter | birim + e2e |
+| Doğrulanmamış komut robota asistan tarafından gönderilmez | birim + e2e |
+| Gemini yoksa temel Türkçe komutlar çalışır | e2e |
+
+## Yol haritası
+1. **Simülatör + sohbet + sahte Bluetooth** (bu sürüm)
+2. **Gerçek robot:** protokolü bul, Laboratuvar'da doğrula. Çıkış: ileri, dön, dur ve LED gerçek robotta 10/10 çalışır.
+3. **Gerçek Gemini:** 20 örnek cümlenin en az 18'i doğru eyleme dönüşür.
+4. **Telefon:** 2 ve 3 tamamlanınca. Aynı `public/` çekirdeği Capacitor ile paketlenir; iOS'ta Web Bluetooth olmadığından yerel BLE eklentisi gerekir.

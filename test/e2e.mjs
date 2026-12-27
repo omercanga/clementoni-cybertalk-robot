@@ -1,0 +1,150 @@
+// Kritik akışları gerçek Chrome'da sınar. Robot ve Gemini SAHTEDİR.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+import { createGemini } from '../server/gemini.js';
+import { createApp } from '../server/server.js';
+
+const OUT = new URL('../evidence/latest/', import.meta.url).pathname;
+await mkdir(OUT, { recursive: true });
+
+const listen = (app) => new Promise((r) => app.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${app.address().port}/`)));
+const offlineApp = createApp();
+const answers = {
+  'Bana sürpriz yap': { reply: 'İşte sürprizim!', actions: [{ type: 'led', effect: 'alternate' }, { type: 'spin', direction: 'left', turns: 0.5 }] },
+};
+const fakeGemini = async (_url, init) => {
+  const text = JSON.parse(init.body).contents.at(-1).parts[0].text;
+  if (!answers[text]) return { ok: false, status: 429, json: async () => ({ error: { status: 'RESOURCE_EXHAUSTED' } }) };
+  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(answers[text]) }] } }] }) };
+};
+const geminiApp = createApp({ plan: createGemini({ apiKey: 'test', fetch: fakeGemini }), model: 'sahte-gemini' });
+const offlineUrl = await listen(offlineApp);
+const geminiUrl = await listen(geminiApp);
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+let failed = 0;
+
+const parallel = [];
+// Akışlar ayrı tarayıcı bağlamlarında, birbirinden bağımsız çalışır.
+const check = (...args) => { parallel.push(() => runCheck(...args)); };
+
+async function runCheck(name, url, fn, { viewport = { width: 1280, height: 800 }, init } = {}) {
+  const page = await browser.newPage({ viewport });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('502')) errors.push(m.text()); });
+  try {
+    if (init) await page.addInitScript(init);
+    await page.goto(url);
+    await page.waitForFunction(() => window.__cyberTalk);
+    const detail = await fn(page);
+    assert.deepEqual(errors, [], 'konsol hatası');
+    console.log(`✔ ${name}${detail ? ` (${detail})` : ''}`);
+  } catch (error) {
+    failed++;
+    console.log(`✖ ${name}\n  ${error.message}`);
+    await page.screenshot({ path: `${OUT}hata-${name.replace(/[^\p{L}\d]+/gu, '-').slice(0, 40)}.png` }).catch(() => {});
+  } finally { await page.close(); }
+}
+const say = async (page, text) => { await page.fill('#text', text); await page.click('#composer [type=submit]'); };
+const state = (page) => page.evaluate(() => ({ ...window.__cyberTalk.simulator.state }));
+const idle = (page) => page.waitForFunction(() => !window.__cyberTalk.runner.running && document.querySelector('#activity li'));
+
+check('etrafında dön ve ışıkları yak: tam tur ±25°, LED yanık', offlineUrl, async (page) => {
+  await say(page, 'Etrafında dön ve ışıkları yak');
+  await idle(page);
+  const s = await state(page);
+  assert.ok(Math.abs(s.turned - 360) <= 25, `dönüş ${s.turned}°`);
+  assert.equal(s.led, 'on');
+  assert.equal(s.motion, null);
+  assert.equal(await page.isVisible('#examples'), false, 'örnekler ilk mesajdan sonra gizlenmeli');
+  await page.screenshot({ path: `${OUT}simulator.png` });
+  return `${s.turned.toFixed(0)}°`;
+});
+
+// Süre ölçtüğü için diğerleriyle yarışmadan, tek başına çalışır.
+await runCheck('müzik çalar ve "dur" 300 ms içinde her şeyi keser', offlineUrl, async (page) => {
+  await say(page, 'müzik çal ve 9 saniye ileri git');
+  await page.waitForFunction(() => window.__cyberTalk.simulator.state.motion === 'forward' && window.__cyberTalk.player.playing);
+  const ms = await page.evaluate(async () => {
+    const { simulator, player } = window.__cyberTalk;
+    document.getElementById('text').value = 'dur';
+    const t = performance.now();
+    document.getElementById('composer').requestSubmit();
+    while (simulator.state.motion || player.playing) await new Promise((r) => setTimeout(r, 1));
+    return performance.now() - t;
+  });
+  assert.ok(ms < 300, `${ms} ms`);
+  return `${ms.toFixed(1)} ms`;
+});
+
+check('Esc tuşu hareketi keser', offlineUrl, async (page) => {
+  await say(page, '9 saniye ileri git');
+  await page.waitForFunction(() => window.__cyberTalk.simulator.state.motion);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !window.__cyberTalk.simulator.state.motion, null, { timeout: 300 });
+});
+
+check('Gemini planı uygulanır (sahte Gemini)', geminiUrl, async (page) => {
+  await say(page, 'Bana sürpriz yap');
+  await idle(page);
+  const s = await state(page);
+  assert.equal(s.led, 'alternate');
+  assert.ok(s.heading < -150, `yön ${s.heading}`);
+  assert.match(await page.textContent('#messages'), /İşte sürprizim!/);
+});
+
+check('Gemini hata verince görünür uyarı ve yerel komut', geminiUrl, async (page) => {
+  await say(page, 'ışıkları yak');
+  await idle(page);
+  assert.equal((await state(page)).led, 'on');
+  assert.match(await page.textContent('#messages'), /Gemini cevap veremedi \(Gemini 429/);
+});
+
+const fakeBluetooth = () => {
+  window.writes = [];
+  const ch = { uuid: '0000fff5-0000-1000-8000-00805f9b34fb', properties: { writeWithoutResponse: true },
+    writeValueWithoutResponse: async (b) => { window.writes.push(Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); } };
+  const device = new EventTarget();
+  device.name = 'Sahte Cyber Talk';
+  device.gatt = { connected: false,
+    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: '0000fff3-0000-1000-8000-00805f9b34fb', getCharacteristics: async () => [ch] }] }; },
+    disconnect() { this.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); } };
+  window.device = device;
+  Object.defineProperty(Navigator.prototype, 'bluetooth', { configurable: true, get: () => ({ requestDevice: async () => device }) });
+};
+check('Bluetooth: doğrulanmadan hareket yok, doğrulanınca doğru bayt ve dur (sahte robot)', offlineUrl, async (page) => {
+  await page.click('#connect');
+  await page.waitForFunction(() => document.getElementById('driver-status').textContent.includes('Sahte'));
+  await say(page, '1 saniye ileri git');
+  await page.waitForSelector('#activity .skipped');
+  assert.deepEqual(await page.evaluate(() => window.writes), []);
+
+  await page.click('#lab-open');
+  await page.click('[data-command=forward1] button');
+  await page.waitForFunction(() => window.writes.length === 2);
+  await page.check('[data-command=stop] [type=checkbox]');
+  await page.check('[data-command=forward1] [type=checkbox]');
+  await page.screenshot({ path: `${OUT}laboratuvar.png` });
+  await page.click('#lab-close');
+  await page.evaluate(() => { window.writes.length = 0; });
+
+  await say(page, '1 saniye ileri git');
+  await page.waitForFunction(() => window.writes.includes('580100000000') && window.writes.at(-1) === '580000000000');
+
+  await page.evaluate(() => window.device.gatt.disconnect());
+  await page.waitForFunction(() => document.getElementById('driver-status').textContent === 'Simülatör');
+}, { init: fakeBluetooth });
+
+check('telefon genişliğinde yatay taşma yok', offlineUrl, async (page) => {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(over <= 0, `${over}px taşma`);
+  await page.screenshot({ path: `${OUT}telefon.png`, fullPage: true });
+}, { viewport: { width: 375, height: 760 } });
+
+await Promise.all(parallel.map((start) => start()));
+await browser.close();
+offlineApp.close(); geminiApp.close();
+console.log(failed ? `${failed} akış başarısız` : 'Tüm akışlar geçti');
+process.exit(failed ? 1 : 0);

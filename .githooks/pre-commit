@@ -1,0 +1,10 @@
+#!/bin/sh
+# Kanıt yoksa commit yok.
+set -e
+if git diff --cached --name-only | grep -qx '.env'; then
+  echo "HATA: .env commit edilemez."; exit 1
+fi
+if git diff --cached | grep -qE '^\+.*AIza[0-9A-Za-z_-]{30,}'; then
+  echo "HATA: Eklenen satırlarda Google API anahtarı var."; exit 1
+fi
+npm run --silent verify

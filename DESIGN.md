@@ -1,0 +1,20 @@
+# Tasarım
+
+```
+ses/yazı → brain (Gemini | çevrimdışı) → validatePlan → Runner → sürücü (simülatör | BLE)
+                                                          └→ müzik (bilgisayar hoparlörü)
+```
+
+## Değişmez kurallar
+1. **Model asla bayt üretmez.** Yalnızca `actions.js` içindeki eylem listesinden seçer. Neden: modelin uydurduğu bayt donanıma gitmemeli.
+2. **Her plan `validatePlan`'dan geçer.** Süre, tur ve eylem sayısı orada sınırlanır.
+3. **"Dur" yereldir.** Ağ ve model beklenmez.
+4. **Sürücüler aynı arayüzü uygular:** `supports(command)`, `send(command)`. Yeni platform = yeni sürücü.
+5. **Desteklenmeyen eylem sessizce yutulmaz;** kullanıcıya "atlandı" diye bildirilir.
+6. **`actions.js`, `runner.js`, `offline.js`, `simulator.js` DOM kullanmaz.** Neden: telefona taşınacak ve Node'da test edilecekler.
+
+## Kararlar
+- **Derleme adımı yok, çalışma zamanı bağımlılığı yok.** Uygulama küçük; `playwright-core` yalnızca test içindir ve kurulu Chrome'u kullanır.
+- **Fonksiyon çağırma yerine JSON şemalı tek yanıt.** Cevap ve eylemler tek istekte gelir.
+- **Müzik bilgisayardan çalar.** Cyber Talk'a ses gönderme protokolü bilinmiyor.
+- **Tur süresi ayarlanabilir.** Robotta konum sensörü yok; dönüş zamanla ölçülür, zemine ve pile göre değişir.

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Talk</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Cyber Talk</h1>
+  <div class="header-actions">
+    <span id="brain-status" class="status">Yükleniyor</span>
+    <button id="lab-open" type="button" class="quiet">Laboratuvar</button>
+    <button id="connect" type="button" class="primary">Robota bağlan</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage" aria-label="Robot">
+    <div class="stage-bar">
+      <p id="driver-status">Simülatör</p>
+      <button id="stop" type="button" class="stop">Dur <kbd>Esc</kbd></button>
+    </div>
+    <svg id="arena" viewBox="0 0 640 420" role="img" aria-label="Robotun üstten görünümü">
+      <defs>
+        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" class="grid-line"/></pattern>
+      </defs>
+      <rect width="640" height="420" fill="url(#grid)"/>
+      <polyline id="trail"/>
+      <g id="robot">
+        <rect x="-37" y="-12" width="11" height="32" rx="4" class="wheel"/>
+        <rect x="26" y="-12" width="11" height="32" rx="4" class="wheel"/>
+        <rect x="-27" y="-20" width="54" height="50" rx="14" class="body"/>
+        <circle cy="-6" r="24" class="head"/>
+        <path d="M-24-4a24 24 0 0 1 48 0" class="band" transform="translate(0 4)"/>
+        <rect x="-19" y="-30" width="38" height="13" rx="6" class="visor"/>
+        <circle id="eye-left" cx="-9" cy="-23.5" r="4" class="eye"/>
+        <circle id="eye-right" cx="9" cy="-23.5" r="4" class="eye"/>
+      </g>
+    </svg>
+    <ol id="activity" aria-label="Yapılanlar" aria-live="polite"></ol>
+  </section>
+
+  <section class="chat" aria-label="Sohbet">
+    <ol id="messages" aria-live="polite"></ol>
+    <div id="examples" class="examples">
+      <button type="button">Etrafında dön ve ışıkları yak</button>
+      <button type="button">Müzik çal ve gözlerini kırp</button>
+      <button type="button">Dans et</button>
+    </div>
+    <form id="composer">
+      <button id="mic" type="button" aria-pressed="false">Konuş</button>
+      <input id="text" type="text" maxlength="1000" autocomplete="off" aria-label="Robota yaz" placeholder="Robota bir şey söyle">
+      <button type="submit" class="primary">Gönder</button>
+    </form>
+    <label class="check"><input id="speak" type="checkbox" checked> Cevapları sesli oku</label>
+  </section>
+</main>
+
+<dialog id="lab" aria-labelledby="lab-title">
+  <div class="lab-head">
+    <h2 id="lab-title">Laboratuvar</h2>
+    <button id="lab-close" type="button" class="quiet">Kapat</button>
+  </div>
+  <p>Robotu yere koy ve bağlan. Komutu dene; robot doğru hareketi yaptıysa <b>Çalıştı</b> kutusunu işaretle. Asistan yalnızca işaretli komutları kullanır. Önce <b>Dur</b> komutunu bul: o olmadan asistan robotu hareket ettirmez.</p>
+  <p class="note">Hazır gelen baytlar başka bir modelden (Evolution) alınan adaylardır, Cyber Talk'ta çalışmayabilir.</p>
+  <div class="lab-settings">
+    <label>Yazma kanalı <select id="target"><option value="">Önce bağlan</option></select></label>
+    <label>Ek servis UUID <input id="extra-service" type="text" spellcheck="false" placeholder="bağlanmadan önce gir"></label>
+    <label>Tam tur süresi (sn) <input id="turn-seconds" type="number" min="0.5" max="10" step="0.1"></label>
+  </div>
+  <table>
+    <thead><tr><th>Komut</th><th>Bayt (hex)</th><th></th><th>Çalıştı</th></tr></thead>
+    <tbody id="commands"></tbody>
+  </table>
+  <h3>Bluetooth kaydı</h3>
+  <pre id="ble-log" tabindex="0">Henüz bağlantı yok.</pre>
+</dialog>
+</body>
+</html>
