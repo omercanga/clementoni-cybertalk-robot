@@ -3,12 +3,15 @@ import { BleDriver, KNOWN_SERVICES } from './ble.js';
 import { isStop, offlinePlan } from './offline.js';
 import { Player } from './player.js';
 import { COMMANDS, Profile, parseHex } from './profile.js';
+import { AUDIO_FORMATS, RobotAudio } from './robot-audio.js';
 import { DEFAULT_TURN_SECONDS, Runner, sleep } from './runner.js';
 import { startView } from './sim-view.js';
 import { SimulatorDriver } from './simulator.js';
 import { canListen, hush, listen, speak } from './speech.js';
 
 const $ = (id) => document.getElementById(id);
+const AUDIO_KEY = 'cyber-talk-audio-format';
+const LED_MIX_KEY = 'cyber-talk-led-mix';
 const TURN_KEY = 'cyber-talk-turn-seconds';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const history = [];
@@ -31,9 +34,18 @@ const ble = new BleDriver({
     return stopped;
   },
 });
+const robotAudio = new RobotAudio({ ble, onError: (error) => notice(`Robottan ses çıkmadı: ${error.message}`) });
+/** Laboratuvar'da biçim seçilmiş ve robot bağlıysa ses robottan, yoksa bilgisayardan çıkar. */
+const robotFormat = () => (runner.driver === ble && ble.canPlayAudio ? AUDIO_FORMATS[localStorage.getItem(AUDIO_KEY)] : undefined);
+const sound = {
+  play: (name) => { const f = robotFormat(); return f ? robotAudio.play(name, f) : player.play(name); },
+  effect: (name) => { const f = robotFormat(); return f ? robotAudio.effect(name, f) : player.effect(name); },
+  say: (text) => { const f = robotFormat(); return f ? robotAudio.say(text, f) : speak(text); },
+  stop: () => { robotAudio.stop(); player.stop(); },
+};
 const runner = new Runner({
   driver: simulator,
-  player,
+  player: sound,
   turnSeconds: Number(localStorage.getItem(TURN_KEY)) || DEFAULT_TURN_SECONDS,
   onEvent: showActivity,
 });
@@ -101,9 +113,9 @@ async function handle(text) {
 
   if (plan.reply) {
     addMessage('robot', plan.reply);
-    if ($('speak').checked) speak(plan.reply);
     history.push({ role: 'user', text }, { role: 'model', text: plan.reply });
   }
+  const say = () => { if (plan.reply && $('speak').checked) sound.say(plan.reply); };
   if (plan.rejected) notice(`${plan.rejected} geçersiz eylem atlandı.`);
   if (plan.actions.length) {
     $('activity').replaceChildren();
@@ -111,8 +123,8 @@ async function handle(text) {
       warnedSimulator = true;
       notice('Robot bağlı değil, hareketler yalnızca ekranda. "Robota bağlan" düğmesine bas.');
     }
-    await runner.run(plan.actions);
-  }
+    await runner.run(plan.actions, { onStart: say });
+  } else say();
 }
 
 // --- Sohbet ---
@@ -227,6 +239,30 @@ function renderCommands() {
     return row;
   }));
 }
+for (const [id, format] of Object.entries(AUDIO_FORMATS)) {
+  const row = document.createElement('div');
+  const test = Object.assign(document.createElement('button'), { type: 'button', textContent: `${id}. sesi dene` });
+  test.dataset.audio = id;
+  test.addEventListener('click', async () => {
+    if (!ble.canPlayAudio) return logBle('Ses denemesi için önce robota bağlan.');
+    await stopAll();
+    robotAudio.say(`${format.word} numara. Merhaba, ben Cyber Talk.`, format);
+  });
+  const label = document.createElement('label');
+  label.append(Object.assign(document.createElement('input'), { type: 'radio', name: 'audio', value: id }), ' Net, bunu kullan');
+  row.append(test, label);
+  $('audio-formats').append(row);
+}
+const chosen = localStorage.getItem(AUDIO_KEY) ?? '';
+for (const input of document.querySelectorAll('[name=audio]')) {
+  input.checked = input.value === chosen;
+  input.addEventListener('change', () => localStorage.setItem(AUDIO_KEY, input.value));
+}
+ble.ledsDuringAudio = $('led-mix').checked = localStorage.getItem(LED_MIX_KEY) === '1';
+$('led-mix').addEventListener('change', (e) => {
+  ble.ledsDuringAudio = e.target.checked;
+  localStorage.setItem(LED_MIX_KEY, e.target.checked ? '1' : '0');
+});
 $('lab-open').addEventListener('click', () => $('lab').showModal());
 $('lab-close').addEventListener('click', () => $('lab').close());
 $('target').addEventListener('change', (e) => ble.selectTarget(e.target.value));

@@ -1,9 +1,14 @@
 import { toHex } from './profile.js';
+import { sleep } from './runner.js';
 
 const full = (short) => `0000${short}-0000-1000-8000-00805f9b34fb`;
 // Gerçek Cyber Talk'tan okundu (docs/PROTOCOL.md). C1 motor, C2 LED kanalı.
 export const ROBOT_NAME = 'XAuRobot';
 export const LED_CHARACTERISTIC = 'ab210776-333a-666b-2018-bdc2924135c2';
+export const AUDIO_CHARACTERISTIC = 'ab210776-333a-666b-2018-bdc2924135a3';
+// Ses LED kanalından açılıp kapanır.
+export const AUDIO_START = 0x14;
+export const AUDIO_END = 0x10;
 export const LED_FRAME_MS = 350;
 export const MOTOR_CHARACTERISTIC = 'ab210776-333a-666b-2018-bdc2924135c1';
 // 0xFEBA bilerek yok: bkz. SECURITY.md
@@ -23,6 +28,11 @@ export class BleDriver {
   characteristics = [];
   target = null;
   ledTarget = null;
+  audioTarget = null;
+  /** Deneysel: ses çalarken LED karelerini ses bitleriyle birleştirip gönder. */
+  ledsDuringAudio = false;
+  #streaming = false;
+  #ledFrame = Uint8Array.of(0);
   #ledTimer = null;
   #device = null;
   #queue = Promise.resolve();
@@ -43,6 +53,7 @@ export class BleDriver {
       clearInterval(this.#ledTimer);
       this.target = null;
       this.ledTarget = null;
+      this.audioTarget = null;
       this.characteristics = [];
       this.onDisconnect();
     });
@@ -61,6 +72,8 @@ export class BleDriver {
       this.characteristics = found.filter((c) => c.properties.write || c.properties.writeWithoutResponse);
       this.target = this.characteristics.find((c) => c.uuid === MOTOR_CHARACTERISTIC) ?? null;
       this.ledTarget = this.characteristics.find((c) => c.uuid === LED_CHARACTERISTIC) ?? null;
+      this.audioTarget = this.characteristics.find((c) => c.uuid === AUDIO_CHARACTERISTIC) ?? null;
+      this.#ledFrame = Uint8Array.of(0);
     } catch (error) {
       this.disconnect();
       throw error;
@@ -96,16 +109,54 @@ export class BleDriver {
   async transmit(command) {
     const frames = this.profile.frames(command);
     if (!frames) throw new Error('Geçersiz hex. Örnek: 018000018000');
-    const channel = this.#channel(command);
-    if (command.startsWith('led_')) clearInterval(this.#ledTimer);
-    await this.#write(channel, frames[0]);
+    if (!command.startsWith('led_')) return this.#write(this.target, frames[0]);
+    clearInterval(this.#ledTimer);
+    await this.#showLed(frames[0]);
     if (frames.length > 1) {
       let i = 0;
       clearInterval(this.#ledTimer);
       this.#ledTimer = setInterval(() => {
         i = (i + 1) % frames.length;
-        this.#write(channel, frames[i], { quiet: true }).catch(() => clearInterval(this.#ledTimer));
+        this.#showLed(frames[i], { quiet: true }).catch(() => clearInterval(this.#ledTimer));
       }, LED_FRAME_MS);
+    }
+  }
+
+  /** Ses sürerken LED baytı ses kipini bozabilir; kare saklanır ve ses bitince uygulanır. */
+  async #showLed(frame, options) {
+    this.#ledFrame = frame;
+    if (!this.#streaming) return this.#write(this.ledTarget, frame, options);
+    if (this.ledsDuringAudio) return this.#write(this.ledTarget, Uint8Array.of(AUDIO_START | frame[0]), options);
+  }
+
+  get canPlayAudio() { return this.connected && this.ledTarget !== null && this.audioTarget !== null; }
+
+  /** ADPCM baytlarını gerçek zamanlı hızda, 20'şer bayt gönderir. */
+  async playAudio(bytes, rate, signal) {
+    if (!this.canPlayAudio) throw new Error('Robotun ses kanalı bulunamadı.');
+    const PACKET = 20;
+    const interval = (PACKET * 2 * 1000) / rate;
+    this.#streaming = true;
+    try {
+      await this.#write(this.ledTarget, Uint8Array.of(AUDIO_START));
+      await sleep(100, signal);
+      let due = performance.now();
+      for (let at = 0; at < bytes.length && !signal?.aborted; at += PACKET) {
+        const packet = new Uint8Array(PACKET);
+        packet.set(bytes.subarray(at, at + PACKET));
+        const early = due - performance.now();
+        if (early > 1) await sleep(early, signal);
+        else if (early < -200) due = performance.now(); // çok geride kaldıysa toplu gönderme
+        await this.#write(this.audioTarget, packet, { quiet: true });
+        due += interval;
+      }
+      if (!signal?.aborted) await sleep(150, signal);
+    } finally {
+      this.#streaming = false;
+      if (this.connected) {
+        await this.#write(this.ledTarget, Uint8Array.of(AUDIO_END));
+        await this.#write(this.ledTarget, this.#ledFrame);
+      }
     }
   }
 

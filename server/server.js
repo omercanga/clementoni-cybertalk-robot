@@ -4,6 +4,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClaude } from './claude.js';
 import { createGemini } from './gemini.js';
+import { canSpeak, synthesize } from './tts.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -41,7 +42,7 @@ function parseChat(body) {
   return { text, history };
 }
 
-export function createApp({ plan = null, label = null } = {}) {
+export function createApp({ plan = null, label = null, tts = canSpeak ? synthesize : null } = {}) {
   return createServer(async (req, res) => {
     try {
       const { hostname } = new URL(`http://${req.headers.host}`);
@@ -59,6 +60,19 @@ export function createApp({ plan = null, label = null } = {}) {
           console.error('Yapay zekâ hatası:', error.message);
           return json(res, 502, { error: error.message });
         }
+      }
+
+      if (pathname === '/api/tts' && req.method === 'POST') {
+        if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Yasak kaynak' });
+        if (!tts) return json(res, 501, { error: 'Bu bilgisayarda ses üretilemiyor' });
+        const body = await readBody(req);
+        const { text } = parseChat(body);
+        if (body.rate !== 4000 && body.rate !== 8000) return json(res, 400, { error: 'Geçersiz örnekleme hızı' });
+        let wav;
+        try { wav = await tts(text, body.rate); }
+        catch (error) { return json(res, 502, { error: error.message }); }
+        res.writeHead(200, { ...HEADERS, 'content-type': 'audio/wav' });
+        return res.end(wav);
       }
 
       if (req.method !== 'GET') return json(res, 405, { error: 'Desteklenmeyen yöntem' });

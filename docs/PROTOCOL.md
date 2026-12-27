@@ -10,7 +10,7 @@ Kanallar bizim robottan okundu (27 Aralık 2026). Anlamları, aynı UUID'leri ku
 | `c2` | LED | 1 bayt: 01 sol, 02 sağ, 03 ikisi, 00 kapalı | **Çalışıyor:** değerler geri okundu, kullanıcı ışıkların yanıp söndüğünü gördü |
 | `b1` | Düğme | bildirim | Denenmedi |
 | `b2` | START'ta sensör akışı | bildirim | Yaklaşık 10 saniyede hiç bildirim gelmedi |
-| `a3` | Robota ses (ADPCM, 20 bayt) | yazma | Kanal var, denenmedi |
+| `a3` | Robota ses: IMA ADPCM, 20 baytlık paketler, gerçek zaman hızında. Önce `c2`'ye `14`, bitince `10` | yazma | Kanal var, **henüz dinlenmedi**; 8 ya da 4 kHz ve bit sırası Laboratuvar'daki 4 denemeyle seçilecek |
 | `a4` | START'ta sensör ayarı | yazma | Bu robotta yok |
 | `08000000-0001-11e1-ac36-0002a5d5c51b`, `40000000-…` | Robotun mikrofonu olabilir (varsayım) | bildirim | Denenmedi |
 

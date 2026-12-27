@@ -18,5 +18,8 @@ Başka model için `cp .env.example .env` ile ayar dosyası oluştur, `BRAIN` de
 ## Gerçek robot
 Robot Bluetooth listesinde `XAuRobot` adıyla görünür. İlk bağlantıda komutları doğrulamak için [docs/PROTOCOL.md](docs/PROTOCOL.md) adımlarını izle.
 
+## Robotun hoparlörü
+Laboratuvar'da **Robotun sesi** bölümünde 4 denemeyi dinle, net olanı seç. Yalnızca macOS'ta çalışır (Türkçe "Yelda" sesi).
+
 ## Belgeler
 [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md) · [SECURITY.md](SECURITY.md) · [CLAUDE.md](CLAUDE.md)

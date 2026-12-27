@@ -4,7 +4,7 @@ Oyuncak robotu konuşarak yönetmek: kullanıcı Türkçe bir cümle söyler, ro
 
 ## Kapsam dışı (şimdilik)
 - Telefon uygulaması: önce bilgisayardaki web sürümü istenen sonucu vermeli
-- Robotun mikrofonunu/hoparlörünü Bluetooth ses kanalı olarak kullanmak (ses bilgisayardan çıkar)
+- Robotun mikrofonunu kullanmak (seni bilgisayarın mikrofonu dinler)
 - Kullanıcı hesabı, bulut kaydı, uzaktan erişim
 - Robotun aygıt yazılımını değiştirmek
 

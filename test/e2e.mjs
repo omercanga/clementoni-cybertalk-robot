@@ -63,6 +63,22 @@ check('etrafında dön ve ışıkları yak: tam tur ±25°, LED yanık', offline
   return `${s.turned.toFixed(0)}°`;
 });
 
+const fakeBluetooth = () => {
+  window.writes = [];
+  const ch = { uuid: 'ab210776-333a-666b-2018-bdc2924135c1', properties: { writeWithoutResponse: true },
+    writeValueWithoutResponse: async (b) => { window.writes.push(Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); } };
+  const led = { ...ch, uuid: 'ab210776-333a-666b-2018-bdc2924135c2' };
+  window.audio = 0;
+  const speaker = { ...ch, uuid: 'ab210776-333a-666b-2018-bdc2924135a3', writeValueWithoutResponse: async () => { window.audio++; } };
+  const device = new EventTarget();
+  device.name = 'XAuRobot (Sahte)';
+  device.gatt = { connected: false,
+    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 'ab210776-333a-666b-2018-bdc2924135c0', getCharacteristics: async () => [ch, led, speaker] }] }; },
+    disconnect() { this.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); } };
+  window.device = device;
+  Object.defineProperty(Navigator.prototype, 'bluetooth', { configurable: true, get: () => ({ requestDevice: async () => device }) });
+};
+
 // Süre ölçtüğü için diğerleriyle yarışmadan, tek başına çalışır.
 await runCheck('müzik çalar ve "dur" 300 ms içinde her şeyi keser', offlineUrl, async (page) => {
   await say(page, 'müzik çal ve 9 saniye ileri git');
@@ -78,6 +94,26 @@ await runCheck('müzik çalar ve "dur" 300 ms içinde her şeyi keser', offlineU
   assert.ok(ms < 300, `${ms} ms`);
   return `${ms.toFixed(1)} ms`;
 });
+
+check('biçim seçilince cevap robotun hoparlörüne gider, "dur" keser (sahte robot, gerçek Mac sesi)', offlineUrl, async (page) => {
+  await page.click('#connect');
+  await page.waitForFunction(() => document.getElementById('driver-status').textContent.includes('Sahte'));
+  await say(page, 'ışıkları yak');
+  await idle(page);
+  assert.equal(await page.evaluate(() => window.audio), 0, 'biçim seçilmeden robota ses gitmez');
+  await page.click('#lab-open');
+  await page.check('[name=audio][value="1"]');
+  await page.locator('#audio-formats').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}ses.png` });
+  await page.click('#lab-close');
+  await say(page, 'müzik çal');
+  await page.waitForFunction(() => window.audio > 40 && window.writes.includes('14'));
+  await say(page, 'dur');
+  await page.waitForFunction(() => window.writes.at(-2) === '10');
+  const n = await page.evaluate(() => window.audio);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.audio), n, 'durdurduktan sonra paket gitmez');
+}, { init: fakeBluetooth });
 
 check('yeni şarkı eskisini keser', offlineUrl, async (page) => {
   const voices = await page.evaluate(() => {
@@ -113,19 +149,6 @@ check('Gemini hata verince görünür uyarı ve yerel komut', geminiUrl, async (
   assert.match(await page.textContent('#messages'), /Yapay zekâ cevap veremedi \(Gemini 429/);
 });
 
-const fakeBluetooth = () => {
-  window.writes = [];
-  const ch = { uuid: 'ab210776-333a-666b-2018-bdc2924135c1', properties: { writeWithoutResponse: true },
-    writeValueWithoutResponse: async (b) => { window.writes.push(Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); } };
-  const led = { ...ch, uuid: 'ab210776-333a-666b-2018-bdc2924135c2' };
-  const device = new EventTarget();
-  device.name = 'XAuRobot (Sahte)';
-  device.gatt = { connected: false,
-    async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 'ab210776-333a-666b-2018-bdc2924135c0', getCharacteristics: async () => [ch, led] }] }; },
-    disconnect() { this.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); } };
-  window.device = device;
-  Object.defineProperty(Navigator.prototype, 'bluetooth', { configurable: true, get: () => ({ requestDevice: async () => device }) });
-};
 check('Bluetooth: bağlanınca sohbet doğrudan robota gider; kapatılan komut gitmez (sahte robot)', offlineUrl, async (page) => {
   const writes = () => page.evaluate(() => window.writes);
   await say(page, 'ışıkları yak');

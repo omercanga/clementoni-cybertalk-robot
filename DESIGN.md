@@ -18,5 +18,7 @@ ses/yazı → brain (Claude | Gemini | çevrimdışı) → validatePlan → Runn
 - **Fonksiyon çağırma yerine JSON şemalı tek yanıt.** Cevap ve eylemler tek istekte gelir.
 - **Beyin değiştirilebilir.** `BRAIN` ayarı seçer; talimat ve şema `server/prompt.js` içinde ortaktır. Yeni model = `plan({ text, history })` döndüren yeni dosya ve `npm run eval`.
 - **Claude, kurulu Claude Code üzerinden çağrılır.** API anahtarı gerekmez ama yalnız bu bilgisayarda çalışır; telefon sürümü için API gerekir.
-- **Müzik bilgisayardan çalar.** Cyber Talk'a ses gönderme protokolü bilinmiyor.
+- **Ses robottan ya da bilgisayardan çıkar.** Laboratuvar'da ses biçimi seçilene kadar bilgisayar kullanılır. Robotun tek hoparlörü olduğundan konuşma, müzik ve efekt sıraya girer.
+- **Robotun konuşması Mac'in `say` komutuyla üretilir** (`server/tts.js`). Tarayıcının sesli okuması dosyaya alınamıyor. Telefon sürümünde başka bir ses kaynağı gerekecek.
+- **Ses çalarken LED yazılmaz**, çünkü ses kipi de LED kanalından açılır; ışık ses bitince uygulanır. Birlikte kullanım deneysel ayardır.
 - **Tur süresi ayarlanabilir.** Robotta konum sensörü yok; dönüş zamanla ölçülür, zemine ve pile göre değişir.

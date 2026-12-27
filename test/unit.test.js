@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { decodeAdpcm, encodeAdpcm } from '../public/js/adpcm.js';
 import { LIMITS, validatePlan } from '../public/js/actions.js';
-import { BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
+import { AUDIO_CHARACTERISTIC, BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
 import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
+import { RobotAudio, renderNotes, wavToPcm } from '../public/js/robot-audio.js';
 import { Runner } from '../public/js/runner.js';
 import { SimulatorDriver } from '../public/js/simulator.js';
+import { canSpeak, synthesize } from '../server/tts.js';
 import { createClaude } from '../server/claude.js';
 import { createGemini } from '../server/gemini.js';
 import { chooseBrain, createApp } from '../server/server.js';
@@ -170,7 +173,7 @@ test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
 
 test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   const { request } = await import('node:http');
-  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), label: 'm' });
+  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), label: 'm', tts: async () => Buffer.from('x') });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   t.after(() => app.close());
   const { port } = app.address();
@@ -187,6 +190,10 @@ test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   assert.equal(await send('/', { headers: { host: 'kotu.example' } }), 403);
   assert.equal(await post({ origin }, '{bozuk'), 400);
   assert.equal(await post({ origin }, JSON.stringify({ text: 'x'.repeat(20000) })), 413);
+  const tts = (body, h = { origin }) => send('/api/tts', { method: 'POST', headers: h, body: JSON.stringify(body) });
+  assert.equal(await tts({ text: 'selam', rate: 8000 }), 200);
+  assert.equal(await tts({ text: 'selam', rate: 44100 }), 400);
+  assert.equal(await tts({ text: 'selam', rate: 8000 }, {}), 403);
   assert.equal(await send('/..%2f.env.example'), 404);
   assert.equal(await send('/%E0%A4%A'), 400);
   assert.equal(await send('/'), 200);
@@ -212,4 +219,68 @@ test('beyin seçimi', () => {
   assert.throws(() => chooseBrain({ BRAIN: 'gemini' }), /GEMINI_API_KEY/);
   assert.match(chooseBrain({ BRAIN: 'gemini', GEMINI_API_KEY: 'k' }).label, /^Gemini/);
   assert.throws(() => chooseBrain({ BRAIN: 'x' }), /Bilinmeyen/);
+});
+
+test('ADPCM: sıkıştırılan ses geri açılınca aslına benzer', () => {
+  const pcm = Int16Array.from({ length: 4000 }, (_, i) => 9000 * Math.sin(i / 6) + 4000 * Math.sin(i / 17));
+  for (const lowFirst of [true, false]) {
+    const bytes = encodeAdpcm(pcm, lowFirst);
+    assert.equal(bytes.length, 2000);
+    const back = decodeAdpcm(bytes, lowFirst);
+    let signal = 0; let noise = 0;
+    pcm.forEach((v, i) => { signal += v * v; noise += (v - back[i]) ** 2; });
+    const snr = 10 * Math.log10(signal / noise);
+    assert.ok(snr > 20, `SNR ${snr.toFixed(1)} dB`);
+  }
+  assert.notDeepEqual(encodeAdpcm(pcm, true), encodeAdpcm(pcm, false));
+  assert.ok(renderNotes({ bpm: 60, notes: [[69, 1]] }, 4000).length === 4000);
+});
+
+async function audioRobot() {
+  const log = [];
+  const fake = (uuid, name) => ({ uuid, properties: { writeWithoutResponse: true }, writeValueWithoutResponse: async (b) => { log.push([name, ...b]); } });
+  const chars = [fake(LED_CHARACTERISTIC, 'led'), fake(MOTOR_CHARACTERISTIC, 'motor'), fake(AUDIO_CHARACTERISTIC, 'ses')];
+  const gatt = { connected: false, disconnect() {}, async connect() { this.connected = true; return { getPrimaryServices: async () => [{ uuid: 's', getCharacteristics: async () => chars }] }; } };
+  const ble = new BleDriver({ profile: new Profile(null), bluetooth: { requestDevice: async () => ({ name: 'CT', gatt, addEventListener() {} }) } });
+  await ble.connect();
+  return { ble, log };
+}
+
+test('robot sesi: 0x14, 20 baytlık paketler, 0x10; ışık sesten sonra geri gelir', async () => {
+  const { ble, log } = await audioRobot();
+  const start = performance.now();
+  const done = ble.playAudio(new Uint8Array(1010).fill(7), 8000);
+  await ble.send('led_on');
+  await done;
+  const audio = log.filter(([n]) => n === 'ses');
+  assert.equal(audio.length, 51);
+  assert.ok(audio.every((p) => p.length === 21));
+  assert.deepEqual(log[0], ['led', 0x14]);
+  assert.deepEqual(log.slice(-2), [['led', 0x10], ['led', 3]]);
+  assert.equal(log.filter(([n]) => n === 'led').length, 3, 'ses sürerken LED yazılmaz');
+  assert.ok(performance.now() - start > 240, 'gerçek zamanlı gönderilir');
+});
+
+test('robot sesi: durdurunca kuyruk boşalır, motor dur komutu beklemez', async () => {
+  const { ble, log } = await audioRobot();
+  const audio = new RobotAudio({ ble, speech: async () => new Int16Array(80000) });
+  const format = { rate: 8000, lowFirst: true };
+  const all = Promise.all([audio.say('uzun', format), audio.play('nese', format)]);
+  await new Promise((r) => setTimeout(r, 200));
+  const t = performance.now();
+  audio.stop();
+  await ble.send('stop');
+  assert.ok(performance.now() - t < 50);
+  await all;
+  const n = log.filter(([k]) => k === 'ses').length;
+  assert.ok(n > 5 && n < 60, `${n} paket`);
+  assert.equal(log.filter((p) => p[0] === 'led' && p[1] === 0x14).length, 1, 'sıradaki şarkı başlamaz');
+  assert.deepEqual(log.at(-1), ['led', 0]);
+});
+
+test('Mac Türkçe sesi WAV üretir', { skip: !canSpeak }, async () => {
+  const wav = await synthesize('-v Merhaba [[rate 1]]', 8000);
+  const pcm = wavToPcm(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength));
+  assert.ok(pcm.length > 4000 && pcm.length < 80000, `${pcm.length} örnek`);
+  assert.ok(Math.max(...pcm) > 10000);
 });

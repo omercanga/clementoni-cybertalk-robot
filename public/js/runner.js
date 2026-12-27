@@ -32,13 +32,15 @@ export class Runner {
 
   get running() { return this.#ac !== null; }
 
-  async run(actions) {
+  /** onStart: önceki plan durduktan sonra, bu plan başlamadan çağrılır. */
+  async run(actions, { onStart = () => {} } = {}) {
     const generation = ++this.#generation;
     await this.#halt();
     // Beklerken yeni bir "dur" ya da plan geldiyse bu plan geçersizdir.
     if (generation !== this.#generation) return;
     const ac = new AbortController();
     this.#ac = ac;
+    onStart();
     this.#current = this.#execute(actions, ac);
     await this.#current;
   }
