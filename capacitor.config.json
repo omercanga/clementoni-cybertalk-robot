@@ -1,0 +1,7 @@
+{
+  "appId": "dev.cybertalk.asistan",
+  "appName": "Cyber Talk",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "android": { "allowMixedContent": false }
+}

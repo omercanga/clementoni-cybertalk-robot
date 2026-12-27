@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClaude } from './claude.js';
-import { createGemini } from './gemini.js';
+import { createGemini } from '../public/js/gemini.js';
 import { availableVoices, synthesize } from './tts.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
@@ -39,23 +39,25 @@ function parseChat(body) {
     .filter((m) => (m?.role === 'user' || m?.role === 'model') && typeof m.text === 'string' && m.text)
     .slice(-10)
     .map((m) => ({ role: m.role, text: m.text.slice(0, 1000) }));
-  return { text, history };
+  return { text, history, lang: body.lang === 'en' ? 'en' : 'tr' };
 }
 
-export function createApp({ plan = null, label = null, tts = synthesize, voices = availableVoices() } = {}) {
+export function createApp({ brains = {}, defaultBrain = Object.keys(brains)[0] ?? 'offline', tts = synthesize, voices = availableVoices() } = {}) {
   return createServer(async (req, res) => {
     try {
       const { hostname } = new URL(`http://${req.headers.host}`);
       if (hostname !== 'localhost' && hostname !== '127.0.0.1') return json(res, 403, { error: 'Yasak adres' });
       const { pathname } = new URL(req.url, 'http://localhost');
 
-      if (pathname === '/api/status' && req.method === 'GET') return json(res, 200, { ai: plan !== null, label, voices });
+      if (pathname === '/api/status' && req.method === 'GET') return json(res, 200, { brains: Object.entries(brains).map(([id, { label }]) => ({ id, label })), default: defaultBrain, voices });
 
       if (pathname === '/api/chat' && req.method === 'POST') {
         if (req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { error: 'Yasak kaynak' });
-        if (!plan) return json(res, 503, { error: 'Yapay zekâ ayarlı değil' });
-        const input = parseChat(await readBody(req));
-        try { return json(res, 200, await plan(input)); }
+        const body = await readBody(req);
+        const input = parseChat(body);
+        const id = body.brain ?? defaultBrain;
+        if (!Object.hasOwn(brains, id)) return json(res, 503, { error: 'Yapay zekâ ayarlı değil' });
+        try { return json(res, 200, await brains[id].plan(input)); }
         catch (error) {
           console.error('Yapay zekâ hatası:', error.message);
           return json(res, 502, { error: error.message });
@@ -89,27 +91,24 @@ export function createApp({ plan = null, label = null, tts = synthesize, voices 
   });
 }
 
-/** BRAIN=claude (varsayılan) | gemini | offline */
-export function chooseBrain(env) {
-  const brain = env.BRAIN || 'claude';
-  if (brain === 'offline') return {};
-  if (brain === 'claude') {
-    const model = env.CLAUDE_MODEL || 'haiku';
-    return { plan: createClaude({ model }), label: `Claude (${model})` };
-  }
-  if (brain === 'gemini') {
-    if (!env.GEMINI_API_KEY) throw new Error('BRAIN=gemini için .env dosyasında GEMINI_API_KEY gerekli.');
+/** Kullanılabilir bütün beyinler; arayüzden değiştirilebilir. BRAIN varsayılanı seçer: claude | gemini | offline */
+export function loadBrains(env) {
+  const claude = env.CLAUDE_MODEL || 'haiku';
+  const brains = { claude: { label: `Claude (${claude})`, plan: createClaude({ model: claude }) } };
+  if (env.GEMINI_API_KEY) {
     const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
-    return { plan: createGemini({ apiKey: env.GEMINI_API_KEY, model }), label: `Gemini (${model})` };
+    brains.gemini = { label: `Gemini (${model})`, plan: createGemini({ apiKey: env.GEMINI_API_KEY, model }) };
   }
-  throw new Error(`Bilinmeyen BRAIN: ${brain}`);
+  const defaultBrain = env.BRAIN || 'claude';
+  if (defaultBrain !== 'offline' && !brains[defaultBrain]) throw new Error(defaultBrain === 'gemini' ? 'BRAIN=gemini için .env dosyasında GEMINI_API_KEY gerekli.' : `Bilinmeyen BRAIN: ${defaultBrain}`);
+  return { brains, defaultBrain };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try { process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url))); } catch { /* .env isteğe bağlı */ }
   const port = Number(process.env.PORT) || 5173;
-  const brain = chooseBrain(process.env);
-  createApp(brain).listen(port, '127.0.0.1', () => {
-    console.log(`Cyber Talk: http://localhost:${port}  (${brain.label ?? 'çevrimdışı'})`);
+  const { brains, defaultBrain } = loadBrains(process.env);
+  createApp({ brains, defaultBrain }).listen(port, '127.0.0.1', () => {
+    console.log(`Cyber Talk: http://localhost:${port}  (${brains[defaultBrain]?.label ?? 'çevrimdışı'})`);
   });
 }

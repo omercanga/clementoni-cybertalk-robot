@@ -2,20 +2,20 @@
 // Kullanıcı bir baytı değiştirirse o komut yeniden doğrulanana kadar asistana kapanır.
 // LED efektleri "/" ile ayrılmış kareler olabilir; sürücü bunları sırayla tekrarlar.
 export const COMMANDS = [
-  ['stop', 'Dur', '000000000000'],
-  ['forward1', 'İleri, hız 1', '018000018000'],
-  ['forward2', 'İleri, hız 2', '01ff0001ff00'],
-  ['backward1', 'Geri, hız 1', '028000028000'],
-  ['backward2', 'Geri, hız 2', '02ff0002ff00'],
-  ['left1', 'Sola, hız 1', '018000028000'],
-  ['left2', 'Sola, hız 2', '01ff0002ff00'],
-  ['right1', 'Sağa, hız 1', '028000018000'],
-  ['right2', 'Sağa, hız 2', '02ff0001ff00'],
-  ['led_on', 'LED yanık', '03'],
-  ['led_blink', 'LED birlikte yanıp sönme', '03/00'],
-  ['led_alternate', 'LED dönüşümlü', '01/02'],
-  ['led_off', 'LED kapalı', '00'],
-].map(([id, label, hex]) => ({ id, label, hex }));
+  ['stop', '000000000000'],
+  ['forward1', '018000018000'],
+  ['forward2', '01ff0001ff00'],
+  ['backward1', '028000028000'],
+  ['backward2', '02ff0002ff00'],
+  ['left1', '018000028000'],
+  ['left2', '01ff0002ff00'],
+  ['right1', '028000018000'],
+  ['right2', '02ff0001ff00'],
+  ['led_on', '03'],
+  ['led_blink', '03/00'],
+  ['led_alternate', '01/02'],
+  ['led_off', '00'],
+].map(([id, hex]) => ({ id, hex }));
 
 const KEY = 'cyber-talk-profile-v3';
 const OLD_KEY = 'cyber-talk-profile-v2'; // Hazır baytların doğrulanmamış geldiği sürüm

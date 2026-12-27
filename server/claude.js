@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { validatePlan } from '../public/js/actions.js';
-import { SCHEMA, SYSTEM } from './prompt.js';
+import { SCHEMA, systemPrompt } from '../public/js/prompt.js';
 
 const TIMEOUT_MS = 25_000;
 
@@ -26,17 +26,17 @@ function runClaude(args, input) {
 }
 
 export function createClaude({ model = 'haiku', run = runClaude } = {}) {
-  const args = [
-    '-p', '--model', model, '--output-format', 'json', '--json-schema', JSON.stringify(SCHEMA), '--system-prompt', SYSTEM,
+  const argsFor = (lang) => [
+    '-p', '--model', model, '--output-format', 'json', '--json-schema', JSON.stringify(SCHEMA), '--system-prompt', systemPrompt(lang),
     // Yalnızca metin üretir: araç, MCP, skill, ayar ve oturum kaydı yok.
     '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
   ];
-  return async function plan({ text, history }) {
+  return async function plan({ text, history, lang }) {
     const input = `Konuşma (JSON). "message" alanına cevap ver:\n${JSON.stringify({
       history: history.map((m) => ({ from: m.role === 'user' ? 'user' : 'robot', text: m.text })),
       message: text,
     })}`;
-    const out = await run(args, input);
+    const out = await run(argsFor(lang), input);
     let result;
     try { result = JSON.parse(out); } catch { /* aşağıda ele alınır */ }
     if (!result || result.is_error || !result.structured_output) throw new Error('Claude geçerli bir plan döndürmedi');

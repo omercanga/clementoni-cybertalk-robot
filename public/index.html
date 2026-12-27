@@ -2,7 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="content-security-policy" content="default-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com; base-uri 'none'">
+<meta name="theme-color" content="#e4ecf5">
 <title>Cyber Talk</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -10,87 +12,117 @@
 </head>
 <body>
 <header>
-  <h1>Cyber Talk</h1>
-  <div class="header-actions">
-    <span id="brain-status" class="status">Yükleniyor</span>
-    <button id="lab-open" type="button" class="quiet">Laboratuvar</button>
-    <button id="connect" type="button" class="primary">Robota bağlan</button>
+  <div>
+    <h1>Cyber Talk</h1>
+    <p data-i18n="app.tagline"></p>
   </div>
+  <button id="connect" type="button" class="pill"></button>
+  <button id="settings-open" type="button" class="icon" data-i18n-label="settings.title">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+  </button>
 </header>
 
 <main>
   <section class="stage" aria-label="Robot">
-    <div class="stage-bar">
-      <p id="driver-status">Simülatör</p>
-      <button id="stop" type="button" class="stop">Dur <kbd>Esc</kbd></button>
+    <div class="hero">
+      <div id="face" data-state="idle" data-mood="happy" data-led="off" aria-hidden="true">
+        <div class="visor"><i class="eye left"></i><i class="eye right"></i><i class="mouth"></i></div>
+      </div>
+      <svg id="arena" viewBox="0 0 640 420" role="img" data-i18n-label="floor">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" class="grid-line"/></pattern>
+        </defs>
+        <rect width="640" height="420" fill="url(#grid)"/>
+        <polyline id="trail"/>
+        <g id="robot">
+          <rect x="-37" y="-12" width="11" height="32" rx="4" class="wheel"/>
+          <rect x="26" y="-12" width="11" height="32" rx="4" class="wheel"/>
+          <rect x="-27" y="-20" width="54" height="50" rx="14" class="body"/>
+          <circle cy="-6" r="24" class="head"/>
+          <rect x="-19" y="-30" width="38" height="13" rx="6" class="visor-top"/>
+          <circle id="eye-left" cx="-9" cy="-23.5" r="4" class="lamp"/>
+          <circle id="eye-right" cx="9" cy="-23.5" r="4" class="lamp"/>
+        </g>
+      </svg>
     </div>
-    <svg id="arena" viewBox="0 0 640 420" role="img" aria-label="Robotun üstten görünümü">
-      <defs>
-        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" class="grid-line"/></pattern>
-      </defs>
-      <rect width="640" height="420" fill="url(#grid)"/>
-      <polyline id="trail"/>
-      <g id="robot">
-        <rect x="-37" y="-12" width="11" height="32" rx="4" class="wheel"/>
-        <rect x="26" y="-12" width="11" height="32" rx="4" class="wheel"/>
-        <rect x="-27" y="-20" width="54" height="50" rx="14" class="body"/>
-        <circle cy="-6" r="24" class="head"/>
-        <path d="M-24-4a24 24 0 0 1 48 0" class="band" transform="translate(0 4)"/>
-        <rect x="-19" y="-30" width="38" height="13" rx="6" class="visor"/>
-        <circle id="eye-left" cx="-9" cy="-23.5" r="4" class="eye"/>
-        <circle id="eye-right" cx="9" cy="-23.5" r="4" class="eye"/>
-      </g>
-    </svg>
-    <ol id="activity" aria-label="Yapılanlar" aria-live="polite"></ol>
+    <div class="now">
+      <div>
+        <p id="state" role="status"></p>
+        <p id="driver-status"></p>
+      </div>
+      <button id="stop" type="button" class="stop"><span data-i18n="stop"></span></button>
+    </div>
+    <ol id="activity" data-i18n-label="activity"></ol>
   </section>
 
-  <section class="chat" aria-label="Sohbet">
+  <section class="chat" data-i18n-label="chat">
     <ol id="messages" aria-live="polite"></ol>
-    <div id="examples" class="examples">
-      <button type="button">Etrafında dön ve ışıkları yak</button>
-      <button type="button">Müzik çal ve gözlerini kırp</button>
-      <button type="button">Dans et</button>
-    </div>
+    <ul id="notices" role="status"></ul>
+    <div id="suggestions" role="group" data-i18n-label="suggestions"></div>
     <form id="composer">
-      <button id="mic" type="button" aria-pressed="false">Konuş</button>
-      <input id="text" type="text" maxlength="1000" autocomplete="off" aria-label="Robota yaz" placeholder="Robota bir şey söyle">
-      <button type="submit" class="primary">Gönder</button>
+      <button id="mic" type="button" aria-pressed="false" data-i18n-label="mic">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+      </button>
+      <input id="text" type="text" maxlength="1000" autocomplete="off" enterkeyhint="send" data-i18n-label="input" data-i18n-placeholder="placeholder">
+      <button type="submit" class="icon primary" data-i18n-label="send">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
     </form>
-    <label class="check"><input id="speak" type="checkbox" checked> Cevapları sesli oku</label>
   </section>
 </main>
 
-<dialog id="lab" aria-labelledby="lab-title">
-  <div class="lab-head">
-    <h2 id="lab-title">Laboratuvar</h2>
-    <button id="lab-close" type="button" class="quiet">Kapat</button>
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="sheet-head">
+    <h2 id="settings-title" data-i18n="settings.title"></h2>
+    <button id="settings-close" type="button" data-i18n="settings.close"></button>
   </div>
-  <p>Robotu yere koy ve bağlan. Bir hareket yanlışsa baytını değiştir, dene ve <b>Çalıştı</b> kutusunu işaretle. Asistan yalnızca işaretli komutları kullanır; <b>Dur</b> işaretli değilse robotu hareket ettirmez.</p>
-  <p class="note">Hazır baytlar gerçek Cyber Talk'ta denendi. Hareket denemeleri 0,8 saniye sonra kendiliğinden durur.</p>
-  <div class="lab-settings">
-    <label>Hareket kanalı <select id="target"><option value="">Önce bağlan</option></select></label>
-    <label>Ek servis UUID <input id="extra-service" type="text" spellcheck="false" placeholder="bağlanmadan önce gir"></label>
-    <label class="check"><input id="show-all" type="checkbox"> Bağlanırken tüm cihazları listele</label>
-    <label>Tam tur süresi (sn) <input id="turn-seconds" type="number" min="0.5" max="10" step="0.1"></label>
+  <button id="disconnect" type="button" data-i18n="disconnect" hidden></button>
+
+  <div class="fields">
+    <label><span data-i18n="set.language"></span><select id="language"></select></label>
+    <label><span data-i18n="set.brain"></span><select id="brain"></select></label>
   </div>
-  <table>
-    <thead><tr><th>Komut</th><th>Bayt (hex)</th><th></th><th>Çalıştı</th></tr></thead>
-    <tbody id="commands"></tbody>
-  </table>
-  <h3>Robotun sesi</h3>
-  <div class="audio-output">
-    <label><input type="radio" name="audio" value="mixed"> Müzik ve bipler robottan, konuşma bilgisayardan</label>
-    <label><input type="radio" name="audio" value="robot"> Hepsi robottan (konuşma zor anlaşılır)</label>
-    <label><input type="radio" name="audio" value="computer"> Hepsi bilgisayardan</label>
-    <button id="audio-test" type="button">Robotun konuşmasını dene</button>
-  </div>
-  <h3>Konuşma sesi</h3>
-  <div class="audio-output">
-    <label>Bilgisayarın sesi <select id="voice"><option value="browser">Tarayıcının sesi</option></select></label>
-    <button id="voice-test" type="button">Konuşmayı dene</button>
-  </div>
-  <h3>Bluetooth kaydı</h3>
-  <pre id="ble-log" tabindex="0">Henüz bağlantı yok.</pre>
+  <form id="key-form" hidden>
+    <label for="key" data-i18n="set.key"></label>
+    <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-note"><button type="submit" class="primary" data-i18n="set.key.save"></button></div>
+    <p id="key-note" class="note" data-i18n="set.key.note"></p>
+  </form>
+
+  <fieldset>
+    <legend data-i18n="set.voice"></legend>
+    <label class="check"><input id="speak" type="checkbox"> <span data-i18n="set.speak"></span></label>
+    <div class="row"><select id="voice" data-i18n-label="set.voice"></select><button id="voice-test" type="button" data-i18n="set.voice.test"></button></div>
+  </fieldset>
+
+  <fieldset>
+    <legend data-i18n="set.audio"></legend>
+    <label class="check"><input type="radio" name="audio" value="mixed"> <span data-i18n="set.audio.mixed"></span></label>
+    <label class="check" id="audio-robot"><input type="radio" name="audio" value="robot"> <span data-i18n="set.audio.robot"></span></label>
+    <label class="check"><input type="radio" name="audio" value="computer"> <span data-i18n="set.audio.computer"></span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend data-i18n="set.turn"></legend>
+    <div class="row"><input id="turn-seconds" type="number" min="0.5" max="10" step="0.1" data-i18n-label="set.turn"><button id="turn-test" type="button" data-i18n="set.turn.test"></button></div>
+    <p class="note" data-i18n="set.turn.note"></p>
+  </fieldset>
+
+  <details id="lab">
+    <summary data-i18n="set.lab"></summary>
+    <p data-i18n="lab.intro"></p>
+    <div class="fields">
+      <label><span data-i18n="lab.channel"></span><select id="target"></select></label>
+      <label><span data-i18n="lab.extra"></span><input id="extra-service" type="text" spellcheck="false" data-i18n-placeholder="lab.extra.hint"></label>
+    </div>
+    <label class="check"><input id="show-all" type="checkbox"> <span data-i18n="lab.all"></span></label>
+    <table>
+      <thead><tr><th data-i18n="lab.command"></th><th data-i18n="lab.bytes"></th><th></th><th data-i18n="lab.worked"></th></tr></thead>
+      <tbody id="commands"></tbody>
+    </table>
+    <button id="audio-test" type="button" data-i18n="lab.audiotest"></button>
+    <h3 data-i18n="lab.log"></h3>
+    <pre id="ble-log" tabindex="0"></pre>
+  </details>
 </dialog>
 </body>
 </html>

@@ -7,7 +7,7 @@ export const SOUNDS = ['laugh', 'alarm', 'alien', 'laser'];
 export const MOODS = ['happy', 'curious', 'surprised', 'sad'];
 export const ACTION_TYPES = ['move', 'spin', 'led', 'music', 'sound', 'dance', 'wait', 'stop'];
 
-export const LIMITS = { actions: 12, moveSeconds: 10, waitSeconds: 10, turns: 3, replyChars: 400 };
+export const LIMITS = { actions: 12, moveSeconds: 10, waitSeconds: 10, turns: 3, replyChars: 400, suggestionChars: 48 };
 
 const clamp = (value, min, max, fallback) => {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -55,25 +55,9 @@ export function validatePlan(raw) {
   return {
     reply: typeof raw?.reply === 'string' ? raw.reply.slice(0, LIMITS.replyChars) : '',
     mood: MOODS.includes(raw?.mood) ? raw.mood : 'happy',
+    suggestions: (Array.isArray(raw?.suggestions) ? raw.suggestions : [])
+      .filter((s) => typeof s === 'string' && s.trim()).slice(0, 3).map((s) => s.trim().slice(0, LIMITS.suggestionChars)),
     actions: valid.slice(0, LIMITS.actions),
     rejected: list.length - Math.min(valid.length, LIMITS.actions),
   };
-}
-
-const DIR_TR = { forward: 'İleri', backward: 'Geri', left: 'Sola dönüş', right: 'Sağa dönüş' };
-const LED_TR = { on: 'yandı', blink: 'yanıp sönüyor', alternate: 'dönüşümlü yanıyor', off: 'söndü' };
-export const SONG_TR = { nese: 'Neşeye Övgü', yildiz: 'Daha Dün Annemizin', robot: 'Robot Ritmi' };
-export const SOUND_TR = { laugh: 'gülme', alarm: 'alarm', alien: 'uzaylı', laser: 'lazer' };
-
-export function describe(a) {
-  switch (a.type) {
-    case 'move': return `${DIR_TR[a.direction]}, ${a.seconds} sn, hız ${a.speed}`;
-    case 'spin': return `${a.turns} tur, ${a.direction === 'left' ? 'sola' : 'sağa'}`;
-    case 'led': return `Gözler ${LED_TR[a.effect]}`;
-    case 'music': return `Müzik: ${SONG_TR[a.song]}`;
-    case 'sound': return `Ses: ${SOUND_TR[a.sound]}`;
-    case 'wait': return `Bekle, ${a.seconds} sn`;
-    case 'dance': return 'Dans';
-    default: return 'Dur';
-  }
 }

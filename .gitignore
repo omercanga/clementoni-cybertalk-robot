@@ -4,3 +4,5 @@ evidence/
 .DS_Store
 .claude/settings.local.json
 .voice/
+www/
+*.apk

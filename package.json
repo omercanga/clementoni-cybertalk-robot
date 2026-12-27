@@ -3,15 +3,26 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server/server.js",
     "test": "node --test \"test/*.test.js\"",
     "e2e": "node test/e2e.mjs",
     "setup:voice": "sh scripts/setup-voice.sh",
+    "android": "sh scripts/build-android.sh",
     "eval": "node scripts/eval.mjs",
     "verify": "node scripts/verify.mjs",
     "prepare": "git config core.hooksPath .githooks"
   },
-  "devDependencies": { "playwright-core": "1.66.1" }
+  "devDependencies": {
+    "@capacitor-community/bluetooth-le": "9.0.0",
+    "@capacitor-community/speech-recognition": "9.0.0",
+    "@capacitor-community/text-to-speech": "9.0.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "playwright-core": "1.66.1"
+  }
 }

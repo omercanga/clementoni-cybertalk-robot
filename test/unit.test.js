@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { decodeAdpcm, encodeAdpcm } from '../public/js/adpcm.js';
 import { LIMITS, MOODS, validatePlan } from '../public/js/actions.js';
 import { AUDIO_CHARACTERISTIC, BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
+import { LANGUAGES, setLang, suggest } from '../public/js/i18n.js';
+import { createBluetooth, createListen } from '../public/js/native.js';
 import { MOOD_BEEPS, SONGS } from '../public/js/player.js';
 import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
@@ -11,8 +13,8 @@ import { Runner } from '../public/js/runner.js';
 import { SimulatorDriver } from '../public/js/simulator.js';
 import { availableVoices, synthesize } from '../server/tts.js';
 import { createClaude } from '../server/claude.js';
-import { createGemini } from '../server/gemini.js';
-import { chooseBrain, createApp } from '../server/server.js';
+import { createGemini } from '../public/js/gemini.js';
+import { createApp, loadBrains } from '../server/server.js';
 
 const silent = () => ({ play: async () => {}, effect: async () => {}, stop() {} });
 const instant = async () => {};
@@ -29,7 +31,7 @@ test('plan: bilinmeyen eylem reddedilir, süreler sınırlanır', () => {
     { type: 'spin', direction: 'right', turns: 1 },
   ]);
   assert.equal(validatePlan({ actions: Array(50).fill({ type: 'dance' }) }).actions.length, LIMITS.actions);
-  assert.deepEqual(validatePlan(null), { reply: '', mood: 'happy', actions: [], rejected: 0 });
+  assert.deepEqual(validatePlan(null), { reply: '', mood: 'happy', suggestions: [], actions: [], rejected: 0 });
 });
 
 test('çevrimdışı Türkçe komutlar', () => {
@@ -164,7 +166,7 @@ test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
   const reply = (body, ok = true) => async (url, init) => { call = { url, init }; return { ok, status: ok ? 200 : 429, json: async () => body }; };
   const good = { candidates: [{ content: { parts: [{ text: 'düşünce', thought: true }, { text: '{"reply":"Olur","actions":[{"type":"hack"},{"type":"dance"}]}' }] } }] };
   const plan = await createGemini({ apiKey: 'gizli', model: 'm', fetch: reply(good) })({ text: 'dans', history: [] });
-  assert.deepEqual(plan, { reply: 'Olur', mood: 'happy', actions: [{ type: 'dance' }], rejected: 1 });
+  assert.deepEqual(plan, { reply: 'Olur', mood: 'happy', suggestions: [], actions: [{ type: 'dance' }], rejected: 1 });
   assert.ok(!call.url.includes('gizli'));
   assert.equal(call.init.headers['x-goog-api-key'], 'gizli');
   await assert.rejects(createGemini({ apiKey: 'gizli', fetch: reply({ error: { status: 'RESOURCE_EXHAUSTED' } }, false) })({ text: 'x', history: [] }),
@@ -174,7 +176,7 @@ test('Gemini: istek biçimi, plan temizliği ve hata', async () => {
 
 test('sunucu: kaynak, adres, boyut ve dosya sınırları', async (t) => {
   const { request } = await import('node:http');
-  const app = createApp({ plan: async () => ({ reply: 'ok', actions: [] }), label: 'm', tts: async () => Buffer.from('x'), voices: ['yelda'] });
+  const app = createApp({ brains: { m: { label: 'm', plan: async () => ({ reply: 'ok', actions: [] }) } }, tts: async () => Buffer.from('x'), voices: ['yelda'] });
   await new Promise((r) => app.listen(0, '127.0.0.1', r));
   t.after(() => app.close());
   const { port } = app.address();
@@ -206,7 +208,7 @@ test('Claude: araçsız çalışır, metin argümana girmez, plan temizlenir', a
   const run = (out) => async (args, input) => { call = { args, input }; return out; };
   const history = [{ role: 'user', text: 'selam' }, { role: 'model', text: 'Merhaba' }];
   const ok = JSON.stringify({ is_error: false, structured_output: { reply: 'Olur', actions: [{ type: 'dance' }, { type: 'hack' }] } });
-  assert.deepEqual(await createClaude({ run: run(ok) })({ text: '--dans $(x)', history }), { reply: 'Olur', mood: 'happy', actions: [{ type: 'dance' }], rejected: 1 });
+  assert.deepEqual(await createClaude({ run: run(ok) })({ text: '--dans $(x)', history }), { reply: 'Olur', mood: 'happy', suggestions: [], actions: [{ type: 'dance' }], rejected: 1 });
   assert.equal(call.args[call.args.indexOf('--tools') + 1], '');
   for (const flag of ['--strict-mcp-config', '--no-session-persistence', '--disable-slash-commands']) assert.ok(call.args.includes(flag), flag);
   assert.ok(!call.args.some((a) => a.includes('--dans')));
@@ -215,12 +217,80 @@ test('Claude: araçsız çalışır, metin argümana girmez, plan temizlenir', a
   await assert.rejects(createClaude({ run: run('{"is_error":true}') })({ text: 'x', history: [] }), /geçerli bir plan/);
 });
 
-test('beyin seçimi', () => {
-  assert.equal(chooseBrain({}).label, 'Claude (haiku)');
-  assert.deepEqual(chooseBrain({ BRAIN: 'offline' }), {});
-  assert.throws(() => chooseBrain({ BRAIN: 'gemini' }), /GEMINI_API_KEY/);
-  assert.match(chooseBrain({ BRAIN: 'gemini', GEMINI_API_KEY: 'k' }).label, /^Gemini/);
-  assert.throws(() => chooseBrain({ BRAIN: 'x' }), /Bilinmeyen/);
+test('beyin seçimi: hepsi listelenir, BRAIN varsayılanı seçer', () => {
+  assert.deepEqual(Object.keys(loadBrains({}).brains), ['claude']);
+  assert.equal(loadBrains({}).defaultBrain, 'claude');
+  const both = loadBrains({ BRAIN: 'gemini', GEMINI_API_KEY: 'k' });
+  assert.deepEqual([Object.keys(both.brains), both.defaultBrain], [['claude', 'gemini'], 'gemini']);
+  assert.ok(!both.brains.gemini.label.includes('(k)'));
+  assert.throws(() => loadBrains({ BRAIN: 'gemini' }), /GEMINI_API_KEY/);
+  assert.throws(() => loadBrains({ BRAIN: 'x' }), /Bilinmeyen/);
+});
+
+test('diller: anahtarlar aynı, hazır önerilerin hepsi çevrimdışı anlaşılır', () => {
+  const keys = (id) => Object.keys(LANGUAGES[id].texts).sort();
+  assert.deepEqual(keys('en'), keys('tr'));
+  for (const id of Object.keys(LANGUAGES)) {
+    setLang(id);
+    for (const context of [{}, { understood: false }, { actions: [{ type: 'move' }] }, { actions: [{ type: 'led' }] }, { actions: [{ type: 'music' }] }]) {
+      const list = suggest(context);
+      assert.equal(list.length, 4);
+      for (const s of list) assert.notEqual(offlinePlan(s, id).understood, false, `${id}: ${s}`);
+    }
+    assert.equal(suggest({ fromModel: ['A'], ai: true })[0], 'A');
+    assert.ok(!suggest({ last: suggest()[0] }).includes(suggest()[0]));
+  }
+  setLang('tr');
+});
+
+test('çevrimdışı İngilizce komutlar ve her dilde "stop"', () => {
+  const plan = (s) => offlinePlan(s, 'en').actions;
+  assert.deepEqual(plan('Spin around two times and turn on the lights'), [{ type: 'spin', direction: 'right', turns: 2 }, { type: 'led', effect: 'on' }]);
+  assert.deepEqual(plan('Turn left then go forward fast for 3 seconds'), [{ type: 'spin', direction: 'left', turns: 0.25 }, { type: 'move', direction: 'forward', speed: 2, seconds: 3 }]);
+  assert.deepEqual(plan('Turn off the lights'), [{ type: 'led', effect: 'off' }]);
+  assert.ok(isStop('Stop!') && isStop('dur'));
+  assert.ok(!isStop('go forward and then stop'));
+});
+
+test('telefon Bluetooth uyarlaması: baytlar hex gider, kopma bildirilir', async () => {
+  const calls = [];
+  const listeners = {};
+  const ids = { service: KNOWN_SERVICES[0] };
+  const plugin = {
+    initialize: async () => {}, isEnabled: async () => ({ value: true }), setDisplayStrings: async () => {},
+    requestDevice: async (o) => { calls.push(['request', o.namePrefix]); return { deviceId: 'd', name: 'XAuRobot' }; },
+    addListener: async (name, fn) => { listeners[name] = fn; return { remove() { delete listeners[name]; } }; },
+    connect: async () => {}, disconnect: async () => {}, startNotifications: async () => {},
+    getServices: async () => ({ services: [{ uuid: ids.service, characteristics: [
+      { uuid: MOTOR_CHARACTERISTIC, properties: { writeWithoutResponse: true } }, { uuid: 'n', properties: { notify: true } }] }, { uuid: 'bilinmeyen', characteristics: [] }] }),
+    writeWithoutResponse: async (o) => { calls.push([o.characteristic, o.value]); },
+  };
+  const log = [];
+  let lost = 0;
+  const ble = new BleDriver({ bluetooth: createBluetooth(plugin), profile: new Profile(null), onLog: (l) => log.push(l), onDisconnect: () => { lost++; } });
+  await ble.connect();
+  await ble.send('forward1');
+  assert.deepEqual(calls, [['request', 'XAuRobot'], [MOTOR_CHARACTERISTIC, '018000018000']]);
+  listeners[`notification|d|${ids.service}|n`]({ value: '0a ff' });
+  assert.match(log.at(-1), /0aff$/);
+  listeners['disconnected|d']();
+  assert.deepEqual([lost, ble.connected, Object.keys(listeners)], [1, false, []]);
+});
+
+test('telefon konuşma tanıma: son metin bir kez gider, izin reddi bildirilir', async () => {
+  const run = (speechRecognition, drive) => new Promise((resolve) => {
+    const on = {};
+    const got = [];
+    const plugin = {
+      requestPermissions: async () => ({ speechRecognition }),
+      addListener: async (name, fn) => { on[name] = fn; return { remove() {} }; },
+      start: async () => drive(on), stop: async () => {},
+    };
+    createListen(plugin)({ lang: 'tr-TR', onInterim: (s) => got.push(['ara', s]), onFinal: (s) => got.push(['son', s]), onError: (e) => got.push(['hata', e]), onEnd: () => resolve(got) });
+  });
+  assert.deepEqual(await run('granted', (on) => { on.partialResults({ matches: ['dans'] }); on.listeningState({ status: 'stopped' }); on.partialResults({ matches: ['dans et'] }); }),
+    [['ara', 'dans'], ['ara', 'dans et'], ['son', 'dans et']]);
+  assert.deepEqual(await run('denied'), [['hata', 'not-allowed']]);
 });
 
 test('ADPCM: sıkıştırılan ses geri açılınca aslına benzer', () => {

@@ -1,11 +1,14 @@
 // Bütün modellerin ortak talimatı ve çıktı şeması.
-import { ACTION_TYPES, MOODS, DIRECTIONS, LED_EFFECTS, SONGS, SOUNDS, LIMITS } from '../public/js/actions.js';
+import { ACTION_TYPES, MOODS, DIRECTIONS, LED_EFFECTS, SONGS, SOUNDS, LIMITS } from './actions.js';
 
-export const SYSTEM = `Sen Cyber Talk adlı küçük, neşeli bir oyuncak robotsun. Çocuklarla da konuşabilirsin; dilin sade ve nazik olsun.
-Kullanıcının dilinde en fazla iki kısa cümleyle cevap ver (reply) ve istenen hareketleri sırayla actions listesine koy.
+const LANGUAGE = { tr: 'Türkçe', en: 'English' };
+
+export const systemPrompt = (lang) => `Sen Cyber Talk adlı küçük, neşeli bir oyuncak robotsun. Çocuklarla da konuşabilirsin; dilin sade ve nazik olsun.
+reply ve suggestions dili: ${LANGUAGE[lang] ?? LANGUAGE.tr}. En fazla iki kısa cümleyle cevap ver (reply) ve istenen hareketleri sırayla actions listesine koy.
 Yalnızca sohbet ediliyorsa actions boş olsun. Cevabın sesli okunacak: emoji ve biçimlendirme kullanma.
 İstek belirsizse makul olanı yap, soru sorma. Yapamayacağın bir şey istenirse bunu söyle, yapmış gibi davranma.
 mood, cevabına eşlik edecek bip sesinin duygusudur: happy, curious (soru, merak), surprised, sad (üzgün haber, yapamadığın istek).
+suggestions: kullanıcının sana bundan sonra söyleyebileceği, konuşmaya uygun ve yapabileceğin 2-3 kısa cümle (en çok 6 kelime, kullanıcının ağzından).
 Eylemler:
 - move: direction (left/right yerinde dönüştür), speed 1 veya 2, seconds en çok ${LIMITS.moveSeconds}
 - spin: kendi etrafında dönme; direction left/right, turns en çok ${LIMITS.turns} (çeyrek dönüş 0.25)
@@ -21,6 +24,7 @@ export const SCHEMA = {
   properties: {
     reply: { type: 'string' },
     mood: { type: 'string', enum: MOODS },
+    suggestions: { type: 'array', items: { type: 'string' } },
     actions: {
       type: 'array',
       items: {
@@ -39,5 +43,5 @@ export const SCHEMA = {
       },
     },
   },
-  required: ['reply', 'mood', 'actions'],
+  required: ['reply', 'mood', 'actions', 'suggestions'],
 };

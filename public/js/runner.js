@@ -60,12 +60,13 @@ export class Runner {
   }
 
   async #execute(actions, ac) {
-    const queue = actions.flatMap((a) => (a.type === 'dance' ? DANCE : [a]));
+    // index: adımın kullanıcıya gösterilen plandaki yeri
+    const queue = actions.flatMap((a, index) => (a.type === 'dance' ? DANCE : [a]).map((action) => ({ action, index })));
     const background = [];
     try {
-      for (const action of queue) {
+      for (const { action, index } of queue) {
         if (ac.signal.aborted) break;
-        await this.#perform(action, ac.signal, background);
+        await this.#perform(action, index, ac.signal, background);
       }
       await Promise.all(background);
     } catch (error) {
@@ -77,9 +78,9 @@ export class Runner {
     }
   }
 
-  async #perform(action, signal, background) {
-    const start = () => this.onEvent({ kind: 'start', action });
-    const skip = () => this.onEvent({ kind: 'skipped', action });
+  async #perform(action, index, signal, background) {
+    const start = () => this.onEvent({ kind: 'start', action, index });
+    const skip = () => this.onEvent({ kind: 'skipped', action, index });
     switch (action.type) {
       case 'move': return this.#motion(action, `${action.direction}${action.speed}`, action.seconds, signal, start, skip);
       case 'spin': return this.#motion(action, `${action.direction}1`, action.turns * this.turnSeconds, signal, start, skip);
