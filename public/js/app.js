@@ -10,7 +10,7 @@ import { SimulatorDriver } from './simulator.js';
 import { canListen, hush, listen, speak } from './speech.js';
 
 const $ = (id) => document.getElementById(id);
-const AUDIO_KEY = 'cyber-talk-audio-format';
+const AUDIO_KEY = 'cyber-talk-audio-format-v2';
 const LED_MIX_KEY = 'cyber-talk-led-mix';
 const TURN_KEY = 'cyber-talk-turn-seconds';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

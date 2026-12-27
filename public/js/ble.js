@@ -131,24 +131,30 @@ export class BleDriver {
 
   get canPlayAudio() { return this.connected && this.ledTarget !== null && this.audioTarget !== null; }
 
-  /** ADPCM baytlarını gerçek zamanlı hızda, 20'şer bayt gönderir. */
+  /**
+   * ADPCM baytlarını gerçek zamanlı hızda, 20'şer bayt gönderir.
+   * Paketler art arda yığılırsa Bluetooth tamponu taşar, kaybolan tek paket bile sesi bozar.
+   * Bu yüzden geç kalınsa da iki paket arasında en az minGap beklenir.
+   */
   async playAudio(bytes, rate, signal) {
     if (!this.canPlayAudio) throw new Error('Robotun ses kanalı bulunamadı.');
     const PACKET = 20;
     const interval = (PACKET * 2 * 1000) / rate;
+    const minGap = interval * 0.6;
     this.#streaming = true;
     try {
       await this.#write(this.ledTarget, Uint8Array.of(AUDIO_START));
       await sleep(100, signal);
-      let due = performance.now();
+      let planned = performance.now();
+      let due = planned;
       for (let at = 0; at < bytes.length && !signal?.aborted; at += PACKET) {
         const packet = new Uint8Array(PACKET);
         packet.set(bytes.subarray(at, at + PACKET));
-        const early = due - performance.now();
-        if (early > 1) await sleep(early, signal);
-        else if (early < -200) due = performance.now(); // çok geride kaldıysa toplu gönderme
+        while (performance.now() < due && !signal?.aborted) await sleep(due - performance.now(), signal);
+        if (signal?.aborted) break;
         await this.#write(this.audioTarget, packet, { quiet: true });
-        due += interval;
+        planned += interval;
+        due = Math.max(planned, performance.now() + minGap);
       }
       if (!signal?.aborted) await sleep(150, signal);
     } finally {

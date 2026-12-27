@@ -2,13 +2,34 @@
 import { encodeAdpcm } from './adpcm.js';
 import { EFFECTS, SONGS } from './player.js';
 
-/** Laboratuvar'da kulakla seçilen biçimler. */
+/** Laboratuvar'da kulakla seçilen biçimler. Robot 4 kHz çalar; bit sırası ve netleştirme denenir. */
 export const AUDIO_FORMATS = {
-  1: { rate: 8000, lowFirst: true, word: 'Bir' },
-  2: { rate: 8000, lowFirst: false, word: 'İki' },
-  3: { rate: 4000, lowFirst: true, word: 'Üç' },
-  4: { rate: 4000, lowFirst: false, word: 'Dört' },
+  1: { rate: 4000, lowFirst: true, clear: false, word: 'Bir' },
+  2: { rate: 4000, lowFirst: false, clear: false, word: 'İki' },
+  3: { rate: 4000, lowFirst: true, clear: true, word: 'Üç' },
+  4: { rate: 4000, lowFirst: false, clear: true, word: 'Dört' },
 };
+
+/** Dar bantta anlaşılırlık: uğultuyu kes, tizleri (ünsüzleri) güçlendir, kısık heceleri yükselt. */
+export function clarify(pcm, rate) {
+  const keep = Math.exp((-2 * Math.PI * 250) / rate);
+  let low = 0;
+  let previous = 0;
+  let level = 0;
+  const shaped = Float32Array.from(pcm, (v) => {
+    low = keep * low + (1 - keep) * v;
+    const high = v - low;
+    const out = high - 0.6 * previous;
+    previous = high;
+    return out;
+  });
+  const peak = shaped.reduce((m, v) => Math.max(m, Math.abs(v)), 1);
+  return Int16Array.from(shaped, (v) => {
+    const x = v / peak;
+    level = Math.max(Math.abs(x), level * Math.exp(-1 / (rate * 0.05)));
+    return 18000 * x / Math.max(0.15, level) ** 0.5;
+  });
+}
 
 export function renderNotes({ bpm, notes }, rate) {
   const beat = 60 / bpm;
@@ -16,10 +37,11 @@ export function renderNotes({ bpm, notes }, rate) {
   let start = 0;
   for (const [midi, beats] of notes) {
     const freq = 440 * 2 ** ((midi - 69) / 12);
+    const phase = (2 * Math.PI * freq) / rate; // kare dalga 4 kHz'te cızırdar
     const length = beats * beat * rate;
     for (let i = 0; i < length && start + i < pcm.length; i++) {
       const fade = Math.exp((-3 * i) / length);
-      pcm[Math.floor(start + i)] = (Math.sin((2 * Math.PI * freq * i) / rate) > 0 ? 9000 : -9000) * fade;
+      pcm[Math.floor(start + i)] = (11000 * Math.sin(phase * i) + 3000 * Math.sin(2 * phase * i)) * fade;
     }
     start += length;
   }
@@ -36,7 +58,7 @@ export function wavToPcm(buffer) {
       const count = Math.floor(Math.min(size, buffer.byteLength - at - 8) / 2);
       const pcm = Int16Array.from({ length: count }, (_, i) => view.getInt16(at + 8 + i * 2, true));
       const peak = pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 1);
-      return pcm.map((v) => (v * 26000) / peak);
+      return pcm.map((v) => (v * 20000) / peak);
     }
     at += 8 + size + (size % 2);
   }
@@ -61,7 +83,7 @@ export class RobotAudio {
     const { signal } = this.#ac;
     const pcm = this.speech(text, format.rate, signal);
     pcm.catch(() => {}); // hata sıra gelince bildirilir
-    return this.#add(() => pcm, format);
+    return this.#add(async () => (format.clear ? clarify(await pcm, format.rate) : pcm), format);
   }
 
   stop() {

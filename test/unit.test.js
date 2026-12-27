@@ -5,7 +5,7 @@ import { LIMITS, validatePlan } from '../public/js/actions.js';
 import { AUDIO_CHARACTERISTIC, BleDriver, KNOWN_SERVICES, LED_CHARACTERISTIC, LED_FRAME_MS, MOTOR_CHARACTERISTIC } from '../public/js/ble.js';
 import { isStop, offlinePlan } from '../public/js/offline.js';
 import { Profile, parseHex } from '../public/js/profile.js';
-import { RobotAudio, renderNotes, wavToPcm } from '../public/js/robot-audio.js';
+import { RobotAudio, clarify, renderNotes, wavToPcm } from '../public/js/robot-audio.js';
 import { Runner } from '../public/js/runner.js';
 import { SimulatorDriver } from '../public/js/simulator.js';
 import { canSpeak, synthesize } from '../server/tts.js';
@@ -276,6 +276,28 @@ test('robot sesi: durdurunca kuyruk boşalır, motor dur komutu beklemez', async
   assert.ok(n > 5 && n < 60, `${n} paket`);
   assert.equal(log.filter((p) => p[0] === 'led' && p[1] === 0x14).length, 1, 'sıradaki şarkı başlamaz');
   assert.deepEqual(log.at(-1), ['led', 0]);
+});
+
+test('robot sesi: zamanlayıcı takılsa da paketler yığılmaz', async () => {
+  const { ble, log } = await audioRobot();
+  const times = [];
+  const push = log.push.bind(log);
+  log.push = (p) => { if (p[0] === 'ses') times.push(performance.now()); return push(p); };
+  const done = ble.playAudio(new Uint8Array(1200), 4000);
+  setTimeout(() => { const t = performance.now(); while (performance.now() - t < 80); }, 250);
+  await done;
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  assert.equal(times.length, 60);
+  assert.ok(Math.max(...gaps) > 60, 'takılma gerçekleşti');
+  assert.ok(Math.min(...gaps) > 4.5, `en kısa aralık ${Math.min(...gaps).toFixed(1)} ms`);
+});
+
+test('netleştirme tizleri artırır, sınırı aşmaz', () => {
+  const pcm = Int16Array.from({ length: 4000 }, (_, i) => 15000 * Math.sin((2 * Math.PI * 150 * i) / 4000) + 1500 * Math.sin((2 * Math.PI * 1500 * i) / 4000));
+  const power = (x, f) => Math.hypot(...[Math.sin, Math.cos].map((fn) => x.reduce((s, v, i) => s + v * fn((2 * Math.PI * f * i) / 4000), 0)));
+  const out = clarify(pcm, 4000);
+  assert.ok(power(out, 1500) / power(out, 150) > 5 * (power(pcm, 1500) / power(pcm, 150)));
+  assert.ok(out.every((v) => Math.abs(v) <= 18000));
 });
 
 test('Mac Türkçe sesi WAV üretir', { skip: !canSpeak }, async () => {
